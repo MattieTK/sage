@@ -1,0 +1,18 @@
+{
+  "name": "@mattietk/sage",
+  "license": "MIT",
+  "version": "0.1.5",
+  "private": true,
+  "description": "Connect to a Sage workspace or manage your own Cloudflare installation",
+  "homepage": "https://sage.tk.gg",
+  "type": "module",
+  "bin": { "sage": "sage.mjs" },
+  "files": ["*.mjs", "release.json", "sage-source.json.gz"],
+  "engines": { "node": "^22.18.0 || >=24.0.0" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MattieTK/sage.git",
+    "directory": "cli"
+  },
+  "optionalDependencies": { "@napi-rs/keyring": "2.1.3" }
+}

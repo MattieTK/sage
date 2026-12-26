@@ -1,0 +1,18 @@
+{
+  "worker": "sage",
+  "host": "notes.example.com",
+  "deployment": "private",
+  "db": { "name": "sage-auth", "id": "<D1 database ID>" },
+  "kv": "<KV namespace ID>",
+  "contentKey": {
+    "storeId": "<Secrets Store ID>",
+    "secretName": "sage-content-v1",
+    "sha256": "<content key fingerprint>"
+  },
+  "access": {
+    "teamDomain": "<team>.cloudflareaccess.com",
+    "aud": "<Access application audience tag>"
+  },
+  "workersAI": true,
+  "admins": []
+}

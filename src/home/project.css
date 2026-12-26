@@ -1,0 +1,57 @@
+.hm-context .hm-project { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); row-gap: 36px; }
+.hm-project .hm-narrative { grid-column: 1; }
+.hm-operations { display: grid; gap: 3px; margin-top: 26px; }
+.hm-operations button {
+  display: flex; gap: 14px; align-items: center; padding: 12px 16px;
+  border-radius: 12px; text-align: left; color: #d9e4d8;
+}
+.hm-operations i { font-size: 21px; }
+.hm-operations i:last-child { margin-left: auto; opacity: 0; }
+.hm-operations button:hover { background: #ffffff0d; }
+.hm-operations button[aria-pressed=true] { background: #2a5144; color: #fbe0ac; }
+.hm-operations button[aria-pressed=true] i:last-child { opacity: 1; }
+.hm-request {
+  margin: 0 0 16px auto; max-width: 90%; padding: 14px 20px; background: #2a5144;
+  border-radius: 22px 22px 4px 22px; text-wrap: pretty;
+}
+.hm-run-card { color: var(--ink); background: #fffef8; border-radius: 18px; --focus: var(--pine); }
+.hm-run-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+.hm-run-tools [role=group] { display: flex; }
+.hm-run-tools button { padding: 9px 12px; font-size: 14px; border-radius: 9px; }
+.hm-run-tools button:hover { background: #e9f0e2; }
+.hm-run-tools button[aria-pressed=true] { background: var(--pine); color: #fff; }
+.hm-run-tools code, .hm-connect code { font: 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.hm-output { padding: 20px 26px; min-height: 334px; font-size: 15px; }
+.hm-output small { display: block; color: var(--soft); margin-bottom: 12px; }
+.hm-output strong { display: block; margin: 12px 0 3px; font-size: 17px; }
+.hm-output u { color: var(--pine); text-underline-offset: 3px; }
+.hm-run-title { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 23px; font-weight: 600; letter-spacing: -.04em; }
+.hm-run-title span { color: #2c4a69; background: #dde8f8; border-radius: 20px; font-size: 12px; font-weight: 500; letter-spacing: normal; padding: 3px 10px; }
+.hm-run-task { display: flex; gap: 8px; align-items: center; }
+.hm-mini-poll { background: #eff3e9; padding: 10px 15px; margin-top: 14px; border-radius: 10px; font-size: 14px; }
+.hm-mini-poll div { display: flex; gap: 8px; margin-top: 6px; }
+.hm-mini-poll span { flex: 1; border-top: 3px solid #649b72; padding-top: 2px; }
+.hm-run-card .hm-primary { display: flex; width: fit-content; margin: 0 auto; }
+.hm-run-card > small { display: block; text-align: center; color: var(--soft); padding: 10px 18px 20px; text-wrap: balance; }
+.hm-connect { grid-column: 1/-1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; font-size: 15px; }
+.hm-connect code { background: #092a21; border-radius: 8px; padding: 8px 12px; color: #fbe0ac; }
+@media (prefers-reduced-motion: no-preference) {
+  .hm-output :is(strong, .hm-run-task, .hm-mini-poll, .hm-run-title) { animation: hm-arrive .32s var(--ease-out) both; }
+}
+@media (max-width: 940px) {
+  .hm-context .hm-project { grid-template-columns: 100%; }
+  .hm-operations { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hm-operations button { padding: 9px 10px; font-size: 14px; min-height: 44px; gap: 6px; border: 1px solid #698778; }
+  .hm-operations button[aria-pressed=true] i:last-child, .hm-operations i:last-child { display: none; }
+}
+@media (max-width: 560px) {
+  .hm-operations button { flex: 1 0 44%; font-size: 13px; padding-inline: 6px; }
+  .hm-operations i { font-size: 16px; }
+  .hm-request { font-size: 15px; max-width: 96%; }
+  .hm-run-tools { padding: 8px; }
+  .hm-run-tools button { padding: 8px; }
+  .hm-run-tools code { font-size: 11px; }
+  .hm-output { padding: 16px; min-height: 340px; }
+  .hm-mini-poll { padding-inline: 10px; }
+  .hm-run-card .hm-primary { font-size: 14px; }
+}
