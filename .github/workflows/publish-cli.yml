@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Preview version matching cli/package.json, e.g. 0.1.5-preview.0
+        description: Preview version matching cli/package.json, e.g. 0.1.6-preview.0
         required: true
         type: string
       publish:
-        description: Publish the verified workspace CLI directly to the public preview tag
+        description: Publish the verified CLI directly to the public preview tag
         required: true
         type: boolean
         default: false
@@ -36,12 +36,12 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Build and test the workspace CLI
+      - name: Build and test the CLI, including its source download
         id: package
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          node scripts/package-client.mjs "$VERSION" "$RUNNER_TEMP"
+          node scripts/package-client.mjs "$VERSION" "$RUNNER_TEMP" --check-download
           mv "$RUNNER_TEMP/mattietk-sage-$VERSION.tgz" "$RUNNER_TEMP/sage.tgz"
           echo "digest=$(sha256sum "$RUNNER_TEMP/sage.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -77,17 +77,24 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s  sage.tgz\n' "$DIGEST" | sha256sum --check
-          printf 'package/%s\n' LICENSE README.md client.mjs listen.mjs mirror.mjs package.json profiles.mjs sage.mjs > expected
+          printf 'package/%s\n' LICENSE README.md access.mjs client.mjs installer-cf.mjs installer-secrets.mjs installer-wizard.mjs \
+            installer.mjs listen.mjs mirror.mjs package.json profiles.mjs release.json release.mjs sage.mjs secret-bridge.mjs \
+            verify-install.mjs > expected
           tar -tzf sage.tgz | LC_ALL=C sort | diff -u expected -
           tar -xOf sage.tgz package/package.json > manifest.json
+          tar -xOf sage.tgz package/release.json > release.json
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import pkg from './manifest.json' with { type: 'json' };
+          import release from './release.json' with { type: 'json' };
           assert.equal(pkg.name, '@mattietk/sage');
           assert.equal(pkg.version, process.env.VERSION);
           assert.match(pkg.version, /^\d+\.\d+\.\d+-preview\.(0|[1-9]\d*)$/);
           assert.equal(pkg.repository.url, 'git+https://github.com/MattieTK/sage.git');
           assert.equal(pkg.scripts, undefined);
+          assert.equal(release.version, pkg.version);
+          assert.equal(release.commit, process.env.GITHUB_SHA);
+          assert.match(release.sha256, /^[a-f0-9]{64}$/);
           assert.deepEqual(pkg.publishConfig, { access: 'public', registry: 'https://registry.npmjs.org/' });
           JS
           npm publish ./sage.tgz --registry=https://registry.npmjs.org/ --access public --tag preview --ignore-scripts

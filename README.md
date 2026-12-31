@@ -10,22 +10,20 @@ Use the same code for open GitHub registration or private Cloudflare Access sign
 
 ## Get started
 
-**Use an existing site.** Open [hosted Sage](https://sage.tk.gg) or your own site in a browser. To connect a terminal to hosted Sage, run `npx @mattietk/sage@preview connect`. See the [CLI guide](docs/cli.md#connect) to choose a different server. The npm preview is a workspace client.
+**Use an existing site.** Open [hosted Sage](https://sage.tk.gg) or your own site in a browser. To connect a terminal to hosted Sage, run `npx @mattietk/sage@preview connect`. See the [CLI guide](docs/cli.md#connect) to choose a different server.
 
-**Host your own site.** With Git, Node.js 24 and npm, clone the source and install the full CLI globally. The last command prints an offline plan.
+**Host your own site.** You need Node.js 24, npm and a domain on Cloudflare. The first command prints an offline plan. The second starts guided setup.
 
 ```sh
-git clone https://github.com/MattieTK/sage.git
-cd sage
-npm run cli:install
-sage setup --plan
+npx @mattietk/sage@preview setup --plan
+npx @mattietk/sage@preview setup
 ```
 
-When you’re ready, run `sage setup`. The [installer](docs/setup.md#deploy-your-own) asks before creating Cloudflare resources or deploying. Save the recovery key and operator directory securely. Each site has separate accounts and data. The Worker can decrypt synced content for authorised users and agents.
+The [installer](docs/setup.md#deploy-your-own) asks before creating Cloudflare resources or deploying. Save the recovery key and operator directory securely. Each site has separate accounts and data. The Worker can decrypt synced content for authorised users and agents.
 
 **Try Sage locally.** You can [run a sample workspace](docs/setup.md#run-it-locally) without a Cloudflare account. Use synthetic data on a trusted network. Sample sign-in grants access to anyone who can reach the dev server.
 
-The [interactive demo](https://sage.tk.gg/#product), [guides](https://sage.tk.gg/#guides) and [hosting options](https://sage.tk.gg/#hosting) are part of the public homepage. Returning users go straight to their workspace at `/`. To preview the homepage locally, run `SAGE_DEV_HOME=on npm run dev` and open `/#guides` or use a fresh browser profile.
+The [interactive demo](https://sage.tk.gg/#product), [guides](https://sage.tk.gg/guides) and [hosting options](https://sage.tk.gg/#hosting) are part of the public homepage. Returning users go straight to their workspace at `/`. To preview the homepage locally, run `SAGE_DEV_HOME=on npm run dev` and open `/#guides` or use a fresh browser profile.
 
 ## Working in Sage
 
@@ -64,7 +62,7 @@ The [interactive demo](https://sage.tk.gg/#product), [guides](https://sage.tk.gg
   - **Thymer:** a Markdown Export ZIP or a Markdown Mirror folder becomes collections (properties, choices, views), pages with their properties, outlines with task flags, links, journal days and attachments.
   - **Logseq:** a graph becomes one collection whose properties are inferred from the pages. Journals become journal days, and links to a day become dates. Markers and priority A become task flags; SCHEDULED, DEADLINE and LOGBOOK clocks become scheduling, due dates and time in progress. Block references, embeds, namespaces (as sub-pages), aliases and simple queries come across too.
   - **Obsidian:** each top-level folder of a vault becomes a collection, with deeper folders as pages that hold their notes. Frontmatter becomes typed properties and daily notes become journal days. Notes are outlined under their headings, with wikilinks, `^block` references, embeds, callouts, tags, tasks (including the Tasks plugin's dates) and attachments.
-- **A tutorial to start with.** A new workspace opens on *Start here*: eight short lessons in a *Tutorial* collection, each ending in tasks to try, with a *Books* collection to practise on. **Settings → Data** removes it again, and adds or removes the **sample data** used to try features, test changes and demo the agents: a fortnight of meetings written as notes under people's names in the journal (four of them today), a *People* collection with a running note on each person (their goals, what they expect from you, open loops as references to the tasks in those meetings, a timeline), a *Projects* board, a *People summarizer* background agent that keeps those notes up to date (off; press *Run now*), notes and a plugin. Its dates are relative to the day it's added. Everything a set creates is marked (`seed` on the entity), so removing it keeps what people wrote: its pages go to the trash, its journal lines are deleted, and people's own pages and lines stay. **Start over** in the same place moves every page to the trash and clears the journal (`shared/seed/`).
+- **A tutorial to start with.** A new workspace opens on today’s journal, with three things to try and a link to *Start here*: eight short lessons in a *Tutorial* collection, each ending in tasks to try, with a *Books* collection to practise on. **Settings → Data** removes it again, and adds or removes the **sample data** used to try features, test changes and demo the agents: a fortnight of meetings written as notes under people's names in the journal (four of them today), a *People* collection with a running note on each person (their goals, what they expect from you, open loops as references to the tasks in those meetings, a timeline), a *Projects* board, a *People summarizer* background agent that keeps those notes up to date (off; press *Run now*), notes and a plugin. Its dates are relative to the day it's added. Everything a set creates is marked (`seed` on the entity), so removing it keeps what people wrote: its pages go to the trash, its journal lines are deleted, and people's own pages and lines stay. **Start over** in the same place moves every page to the trash and clears the journal (`shared/seed/`).
 - **Background agents** (Settings → Agents & API → *New background agent*, **+** on the *Agents* collection, or the palette): pages in the *Agents* collection whose text is the job, with a schedule ("weekdays at 8:30", "every 2 hours") in their own time zone. Each runs in its own Durable Object on pi-durable (Agents SDK `PiHarness`) and Workers AI or server-funded OpenAI, survives deploys and evictions mid-run, remembers earlier runs, and can be run or messaged from its page. A personal agent keeps its instructions, permissions and results private. Choose **Run in background** in chat to send a draft to one. Every writer can configure, edit and run a traditional workspace agent page. It acts as the workspace's owner, so “my journal” means the owner's, and the workspace's agents share a daily AI allowance of their own. The page's *Activity* shows each run's answer, opens to its steps (the model's thinking, tool calls, answers), each of which opens to the whole thought or the call's arguments and result, and a run's *Full log* adds the prompt and every model request (time, tokens, why it stopped) and can be copied as text for debugging.
 
 - **Shared agents.** Choose **Share** on a saved personal agent and publish reviewed instructions. Grant View, Run or Edit to members or the whole workspace. Editors can suggest updates for owner approval. **Run for me** uses your own tools and private history. **Run for workspace** needs separate admin approval and shows results to everyone. Existing jobs keep their reviewed version until updated.
@@ -224,11 +222,9 @@ Keep the listener running. Ctrl+C stops it. Repeating the same command with the 
 
 ## CLI
 
-To connect to a workspace on an existing Sage site, use the [npm preview](https://www.npmjs.com/package/@mattietk/sage). Run `npx @mattietk/sage@preview connect` for hosted Sage or append your site URL. If your site doesn't support browser pairing yet, add `--token-prompt` and enter a workspace token at the hidden prompt.
+Install the CLI from [npm](https://www.npmjs.com/package/@mattietk/sage) with `npm install --global @mattietk/sage@preview`, or use `npx` for a single command. Run `npx @mattietk/sage@preview connect` for hosted Sage or append your site URL. If your site doesn't support browser pairing yet, add `--token-prompt` and enter a workspace token at the hidden prompt.
 
-The preview contains only the workspace client. Cloudflare setup, diagnostics and upgrades require the full installer from a source checkout.
-
-[Build and use the Sage CLI](docs/cli.md) to approve a workspace in the browser, save profiles in your OS credential store or set up your own Cloudflare installation. To try the offline setup plan from a checkout, run `node cli/sage.mjs setup --plan`. Existing hosted installations stay on Workers Builds.
+[Use the Sage CLI](docs/cli.md) to approve a workspace in the browser, save profiles in your OS credential store or set up your own Cloudflare installation. To try the offline setup plan from a checkout, run `node cli/sage.mjs setup --plan`. Existing hosted installations stay on Workers Builds.
 
 Point existing scripts at `cli/sage.mjs` and switch the URL and token variables together. You can keep an existing token. To select an existing pair such as `NOTES_URL` and `NOTES_TOKEN`, set `SAGE_CLI_NAMESPACE=NOTES`.
 

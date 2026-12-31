@@ -136,6 +136,10 @@ function adminAddress(raw: string, setting: string) {
   return email;
 }
 
+// The same as shared/admin-email.ts, which the Worker uses. Vite's dev server refuses to serve any file
+// cloudflare.config.ts imports, so the config can't share a module with the app.
+export const adminEmailHash = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+
 export function hostedAdminEmails(site: Instance | undefined): string[] {
   if (!site?.compatibility) return [];
   const emails = new Set<string>();

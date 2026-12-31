@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Home from '../src/home/Home';
+import { paths } from '../src/home/site/catalogue';
 
 let root: Root;
 const signIn = vi.fn();
@@ -12,7 +13,6 @@ const render = (hasWorkspace = false) => act(async () => root.render(createEleme
 })));
 const button = (label: string) => Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith(label))!;
 const click = (target: HTMLElement) => act(async () => target.click());
-const choices = (area: string) => Array.from(document.querySelectorAll<HTMLInputElement>(area + ' input[type=checkbox]'));
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -53,12 +53,9 @@ it('isolates the sample from the signed-in app and resets it by replacing the fr
   expect(signIn).not.toHaveBeenCalled();
 });
 
-it('tracks each guide separately, starts with agents and keeps privacy answers available', async () => {
-  await click(choices('#guides')[0]);
-  await click(button('Bring your notes over'));
-  expect(document.querySelector('progress')?.value).toBe(0);
-  await click(button('Work with an agent'));
-  expect(document.querySelector('progress')?.value).toBe(1);
+it('leads on to the guides and use cases, and keeps privacy answers available', async () => {
+  const links = Array.from(document.querySelectorAll('#guides a'), a => a.getAttribute('href'));
+  expect(links).toEqual(paths.filter(p => /^\/(guides|use-cases)\/./.test(p)).sort((a, b) => Number(b.startsWith('/guides')) - Number(a.startsWith('/guides'))));
   await click(button('Who can read'));
   expect(document.querySelector('#faq')?.textContent).toContain('not end-to-end encrypted');
 });
@@ -69,9 +66,11 @@ it('distinguishes hosted sign-in, the Cloudflare setup guide and a local workspa
   vi.stubGlobal('__SAGE_HOSTED__', true);
   await render();
   expect(document.querySelector('.hm-copy a[href="#hosting"]')?.textContent).toContain('Self-host');
-  expect(document.querySelector('#hosting a[href="#install"]')?.textContent).toContain('install from source');
+  expect(document.querySelector('#hosting a[href="/guides/self-host"]')?.textContent).toContain('set it up');
   expect(document.querySelector('.hm-copy a[href="/privacy"]')).toBeTruthy();
   expect(document.querySelector('footer a[href="/terms"]')).toBeTruthy();
+  expect(document.querySelector('#hosting')?.textContent).toContain('It’s free, with limits');
+  expect(document.body.textContent).not.toMatch(/\b(is run|operated) by\b/);
   expect(document.querySelector('table')).toBeNull();
   await click(button('Start on sage.tk.gg'));
   expect(signIn).toHaveBeenCalledOnce();
@@ -89,14 +88,44 @@ it('supports manual story chapters without scroll animation and opens the real s
   const send = vi.fn();
   Object.defineProperty(frame, 'contentWindow', { value: { postMessage: send }, configurable: true });
   window.dispatchEvent(new MessageEvent('message', { data: 'sample-ready', source: frame.contentWindow }));
-  await click(button('See how it works'));
-  expect(stage.getAttribute('data-step')).toBe('1');
-  await click(button('See what it found'));
-  expect(stage.getAttribute('data-step')).toBe('2');
-  expect(stage.querySelector('ins')?.textContent).toBe('12 seats');
-  await click(button('Try the suggestion'));
-  expect(send).toHaveBeenCalledWith('comment', '*');
+  const step = () => stage.getAttribute('data-step');
+  const next = () => stage.querySelector<HTMLButtonElement>('.hm-next')!;
+  const onTop = () => stage.querySelector('.hm-paper:not([data-turned])')?.textContent;
+  // What Maya asked for is in the first day's notes, comes back overnight and is agreed when you meet.
+  expect(onTop()).toContain('Wants to run the next workshop');
+  await click(next());
+  expect(step()).toBe('1');
+  expect(onTop()).toContain('Monday, 22 June');
+  expect(onTop()).not.toContain('Wants to run');
+  expect(stage.querySelector('.hm-find')?.textContent).toContain('Wants to run the next workshop');
+  await click(next());
+  expect(step()).toBe('2');
+  expect(onTop()).toContain('Maya’s running July’s workshop');
+  expect(stage.querySelector('.hm-agent')?.textContent).toContain('On 8 June');
+  await click(next());
+  expect(send).toHaveBeenLastCalledWith('meeting', '*');
   expect(signIn).not.toHaveBeenCalled();
+});
+
+it('passes a night over two pages, then opens the same trip in the notebook', async () => {
+  const frame = document.querySelector('iframe')!;
+  const send = vi.fn();
+  Object.defineProperty(frame, 'contentWindow', { value: { postMessage: send }, configurable: true });
+  window.dispatchEvent(new MessageEvent('message', { data: 'sample-ready', source: frame.contentWindow }));
+  const panel = document.querySelector<HTMLElement>('.hm-ahead')!;
+  const agent = () => panel.querySelector('.hm-nightly')!.textContent;
+  // Without motion it starts where the story ends.
+  expect(panel.dataset.time).toBe('2');
+  expect(agent()).toContain('a week before you fly');
+  await click(button('Evening'));
+  expect(panel.dataset.time).toBe('0');
+  expect(agent()).toContain('Every night at 02:00');
+  await click(button('Overnight'));
+  expect(agent()).toContain('Reading Household');
+  await click(button('Morning'));
+  expect(panel.querySelector('.hm-added')?.textContent).toContain('Renew passport');
+  await click(button('Open it in the notebook'));
+  expect(send).toHaveBeenLastCalledWith('trip', '*');
 });
 
 it('opens the requested block example even when the sample is still loading', async () => {
@@ -195,35 +224,80 @@ it('shows the whole project for reduced motion even when the card is entering th
   }
 });
 
-it('names the outliner influences and shows private setup only on the hosted homepage', async () => {
+it('names the outliner influences', () => {
   const sample = document.querySelector('#product')!.textContent;
   for (const name of ['Logseq', 'Notion', 'Obsidian']) expect(sample).toContain(name);
-  expect(document.querySelector('#install')).toBeNull();
+});
+
+it('takes links to sections that have moved to the hosting choice', async () => {
   vi.stubGlobal('__SAGE_HOSTED__', true);
   await render();
-  expect(document.querySelector('a[href="#install"]')).toBeTruthy();
-  const install = document.querySelector('#install')!;
-  expect(install.textContent).toContain('open source under the MIT licence');
-  expect(install.textContent).toContain('doesn’t include the Cloudflare installer');
-  expect(install.querySelector('a[href="https://www.npmjs.com/package/@mattietk/sage"]')).toBeTruthy();
-  expect(install.querySelector('a[href="https://github.com/MattieTK/sage"]')).toBeTruthy();
-  expect(install.textContent).toContain('Your own server decrypts');
-  expect(install.textContent).toContain('Workers AI is off by default');
-  const commands = () => Array.from(install.querySelectorAll('code'), c => c.textContent);
-  const clone = 'git clone https://github.com/MattieTK/sage.git && cd sage';
-  expect(commands()).toEqual([clone, 'npm run cli:install', 'sage setup']);
-  await click(button('Preview only'));
-  expect(commands()).toEqual([clone, 'npm run cli:install', 'sage setup --plan']);
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+  const seen: string[] = [];
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.id); });
   try {
-    await click(install.querySelector<HTMLButtonElement>('button[aria-label="Copy sage setup --plan"]')!);
-    expect(writeText).toHaveBeenCalledExactlyOnceWith('sage setup --plan');
-    await click(button('Guided setup'));
-    expect(commands()[2]).toBe('sage setup');
-    expect(signIn).not.toHaveBeenCalled();
-    expect(tryLocal).not.toHaveBeenCalled();
+    for (const hash of ['#install', '#compare', '#faq']) {
+      location.hash = hash;
+      window.dispatchEvent(new Event('hashchange'));
+    }
+    expect([...new Set(seen)]).toEqual(['hosting', 'faq']);
   } finally {
+    location.hash = '';
     vi.restoreAllMocks();
+  }
+});
+
+it('shows one line everywhere it belongs, ticks it once and starts a workspace with it', async () => {
+  const input = document.querySelector<HTMLInputElement>('.hm-line input')!;
+  const places = () => Array.from(document.querySelectorAll('.hm-places li[data-on] strong'), e => e.textContent);
+  expect(places()).toEqual(['Journal', 'Tasks', 'Workshop', 'planning']);
+  await click(document.querySelector<HTMLElement>('.hm-places [role=checkbox]')!);
+  expect(Array.from(document.querySelectorAll('.hm-places [role=checkbox]'), e => e.getAttribute('aria-checked'))).toEqual(['true', 'true', 'true', 'true']);
+  await click(button('#planning'));
+  await click(button('[[Workshop]]'));
+  expect(places()).toEqual(['Journal', 'Tasks']);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Lunch with [[Maya]]');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(places()).toEqual(['Journal', 'Maya']);
+  await click(button('Keep this line'));
+  expect(tryLocal).toHaveBeenCalledWith('- Lunch with [[Maya]]');
+  // Someone with a workspace already has somewhere to write.
+  await render(true);
+  expect(button('Keep this line')).toBeUndefined();
+});
+
+it('keeps a changed status from one view of the pages to the next', async () => {
+  const status = () => document.querySelector('[data-page=garden] .hm-status')?.textContent;
+  expect(status()).toBe('Planned');
+  await click(document.querySelector<HTMLElement>('[data-page=garden] button')!);
+  for (const view of ['Table', 'Calendar', 'Gallery', 'Board']) {
+    await click(Array.from(document.querySelectorAll<HTMLElement>('#organise .hm-parts button')).find(b => b.textContent === view)!);
+    expect(document.querySelectorAll('.hm-stage [data-page]')).toHaveLength(5);
+    expect(status()).toBe('In progress');
+  }
+  expect(document.querySelectorAll('.hm-columns > div')[1].querySelector('[data-page=garden]')).toBeTruthy();
+});
+
+it('works out, filters, restores and syncs in the small demos', async () => {
+  expect(document.querySelector('.hm-sums output')?.textContent).toBe('96');
+  await click(document.querySelector<HTMLElement>('[aria-label="More: people"]')!);
+  expect(document.querySelector('.hm-sums output')?.textContent).toBe('104');
+  await click(button('@todo @overdue'));
+  expect(document.querySelectorAll('.hm-lists li')).toHaveLength(2);
+  await click(document.querySelector<HTMLElement>('.hm-lists [role=checkbox]')!);
+  expect(document.querySelectorAll('.hm-lists li')).toHaveLength(1);
+  await click(button('Restore'));
+  expect(document.querySelector('.hm-old-by')?.textContent).toContain('Restored');
+  await click(button('Add a line'));
+  expect(document.querySelector('.hm-offline [aria-live]')?.textContent).toContain('2 lines saved on this device');
+  await click(button('Wi-Fi'));
+  expect(document.querySelector('.hm-offline [aria-live]')?.textContent).toContain('Everything is synced');
+});
+
+it('links every public page from its menus and its footer', () => {
+  for (const area of ['header', 'footer']) {
+    const links = new Set(Array.from(document.querySelectorAll(area + ' a'), a => a.getAttribute('href')));
+    for (const path of paths) expect(links, area).toContain(path);
   }
 });

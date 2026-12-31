@@ -92,9 +92,10 @@ export function Vine() {
     const measure = () => {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width) return;
-      const [start, ...crossings] = ['#product', '#knowledge', '#agent-example', '#faq']
+      // It sets off from the story's foothills and reaches the valley again at the end of the page.
+      const marks = ['#product', '#write', '#knowledge', '#agent-example', '#ahead', '#little', '#faq', '#start']
         .map(id => main.querySelector(id)!.getBoundingClientRect().top - rect.top);
-      setJoints(trace(rect.width, start, crossings, rect.height));
+      setJoints(trace(rect.width, marks[0], marks.slice(1, -1), marks.at(-1)!));
     };
     const resize = new ResizeObserver(measure);
     for (const node of [main, ...main.querySelectorAll('section')]) resize.observe(node);

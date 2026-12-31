@@ -25,9 +25,9 @@ export function Knowledge() {
   return <section className="hm-knowledge hm-block" id="knowledge">
     <div className="hm-narrative">
       <h2>Grow a little <em>wiser with Sage.</em></h2>
-      <p>You remember that the last workshop went well. Your notes tell you why.</p>
-      <p>Link the guest list, your notes and the feedback. Now you and your agent can piece together a plan for next time. Write down what worked and the next conversation starts there.</p>
-      <p className="hm-invite">Choose which notes to share in this example. Watch the answer change.</p>
+      <p>You remember that the last workshop went well. Your notes tell you why, and an agent that can read them starts from there too.</p>
+      <p className="hm-invite">Choose which notes it can use in this example. Watch the answer change.</p>
+      <a className="hm-link" href="/use-cases/agent-memory">Share your notes with agents</a>
     </div>
     <div className="hm-memory">
       <div className="hm-prompt">How should I run the next workshop?</div>
@@ -62,9 +62,9 @@ export function Connections() {
     <div className="hm-block">
       <div className="hm-narrative">
         <h2>Bring in context <em>from elsewhere.</em></h2>
-        <p>Connect GitHub, Linear or Notion through the Model Context Protocol (MCP). Pick the tools your personal agent can use, even while you’re offline.</p>
-        <p>Need a tool of your own? Ask an agent to write a plugin. Review its code, then use it in Edit chat on that device while Sage is open.</p>
-        <p>Workspace agents work from shared notes. Your personal connections stay private.</p>
+        <p>Connect GitHub, Linear or Notion and your personal agent can look things up there, even while you’re offline. Those connections stay private to you.</p>
+        <p>Need a tool of your own? Ask an agent to write a plugin, review its code and use it in chat while Sage is open.</p>
+        <a className="hm-link" href="/features/plugins">Plugins and artifacts</a>
       </div>
       <div className="hm-toolbox">
         <div role="group" aria-label="Explore MCP and plugin examples">

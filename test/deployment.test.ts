@@ -1,4 +1,5 @@
 import { adminEmailHash } from '../shared/admin-email';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as instance from '../config/instance';
 import config from '../cloudflare.config';
@@ -45,6 +46,17 @@ function build(target: string, isPreview = false, mode = 'production') {
   vi.stubEnv('WRANGLER_CI_OVERRIDE_NAME', undefined);
   return config({ isPreview, mode }).worker;
 }
+
+describe('the dev server', () => {
+  // The Cloudflare Vite plugin adds every file the config imports to server.fs.deny, so the Worker
+  // or the client can't load a module the config uses too.
+  it('is not kept from any app module by the deploy config', () => {
+    for (const file of ['cloudflare.config.ts', 'config/instance.ts']) {
+      const from = [...readFileSync(file, 'utf8').matchAll(/from\s+['"]([^'"]+)['"]/g)].map(m => m[1]);
+      expect(from.filter(f => /(^|\/)(shared|worker|src)\//.test(f)), file).toEqual([]);
+    }
+  });
+});
 
 describe('production bindings', () => {
   it('preserves private storage and gives public its own Worker, origins, accounts, grants and analytics', () => {

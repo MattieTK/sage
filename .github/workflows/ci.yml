@@ -22,7 +22,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - name: Verify the source installer and workspace client offline
+      - name: Verify both CLI packages offline
         run: |
           npm run cli:pack
           node scripts/verify-cli.mjs

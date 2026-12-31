@@ -103,7 +103,7 @@ export async function identity(connection) {
   return info;
 }
 
-function launch(url) {
+export function launch(url) {
   const [binary, ...args] = process.platform === 'darwin' ? ['open', url]
     : process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', url] : ['xdg-open', url];
   const child = spawn(binary, args, { shell: false, stdio: 'ignore', detached: true });

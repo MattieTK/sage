@@ -24,6 +24,9 @@ export function useToday() {
   return day;
 }
 
+/** The tutorial's sample tasks are there to practise on. Until someone edits one, it isn't part of their day. */
+export const isExample = (b: Block) => b.seed === 'tutorial' && b.updatedAt === b.createdAt;
+
 // @scheduled=@me intentionally spans *all* my days. Bind the exact page id, including imported ids.
 export function todayQuery(day: string, journalId?: string) {
   const planned = journalId ? ' or @scheduled=$journalpage' : '';

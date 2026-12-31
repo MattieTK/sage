@@ -35,6 +35,7 @@ import { Boundary, lazyWithRetry } from './Boundary';
 import { SyncDetails, summary } from './SyncDetails';
 import { useOnline } from '../client/network';
 import { createAgent } from '../../shared/agents';
+import { keepFirstLine } from '../../shared/capture';
 import { archiveCommand } from './archive';
 import type { Page } from '../../shared/types';
 import { isListed } from '../../shared/archive';
@@ -509,12 +510,13 @@ export function SignInGate({ state, hasWorkspaces, readingHome }: { readingHome?
       setBusy(null);
     }
   };
-  const withoutAccount = async () => {
+  const withoutAccount = async (markdown?: string) => {
     setBusy('local');
     try {
       const w = app.createLocalWorkspace();
       if (marketing && location.hash) history.replaceState(history.state, '', '/');
       await app.openWorkspace(w.id, { arrive: true });
+      if (markdown) keepFirstLine(app.ws, markdown);
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);
@@ -523,7 +525,7 @@ export function SignInGate({ state, hasWorkspaces, readingHome }: { readingHome?
 
   if (marketing && Home) {
     return <Boundary area="Sage homepage"><Suspense fallback={null}>
-      <Home hasWorkspace={hasWorkspaces && !busy} busy={!!busy} error={error} signIn={() => void signIn('github')} tryLocal={() => void withoutAccount()} />
+      <Home hasWorkspace={hasWorkspaces && !busy} busy={!!busy} error={error} signIn={() => void signIn('github')} tryLocal={line => void withoutAccount(line)} />
     </Suspense></Boundary>;
   }
 

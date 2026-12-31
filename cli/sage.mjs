@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
-import { ask, identity, interactive, readStdin, request, usage } from './client.mjs';
+import { readFileSync } from 'node:fs';
+import { ask, identity, interactive, launch, readStdin, request, usage } from './client.mjs';
 import { connect, liveStatus, profileList, removeProfile, selectConnection, useProfile } from './profiles.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const hasInstaller = existsSync(new URL('./installer.mjs', import.meta.url));
 const hosted = 'https://sage.tk.gg';
 const args = process.argv.slice(2);
 const help = [
@@ -43,13 +42,11 @@ const help = [
   '',
   '  guide                         show the packaged usage guide',
   '',
-  ...(hasInstaller ? [
-    'Cloudflare',
-    '  setup [--plan]                set up a new installation',
-    '  doctor                        inspect an installation',
-    '  upgrade [--plan]              update an installation',
-    '',
-  ] : []),
+  'Cloudflare',
+  '  setup [--plan]                set up a new installation',
+  '  doctor                        inspect an installation',
+  '  upgrade [--plan]              update an installation',
+  '',
   'Scripts may set SAGE_URL and SAGE_TOKEN together or use SAGE_URL with --token-stdin.',
   'Use --profile NAME to select a stored credential independently of environment variables.',
 ].join('\n');
@@ -82,12 +79,11 @@ function describe(info) {
 
 async function firstRun() {
   console.error('Welcome to Sage\n\n  1  Use Sage at sage.tk.gg\n  2  Connect to another Sage instance\n' +
-    (hasInstaller ? '  3  Set up Sage on my Cloudflare account\n' : ''));
-  const prompt = hasInstaller ? 'Choose 1, 2 or 3' : 'Choose 1 or 2';
-  const choice = await ask(prompt + '  ');
-  if (hasInstaller && choice === '3') return 'setup';
+    '  3  Set up Sage on my Cloudflare account\n');
+  const choice = await ask('Choose 1, 2 or 3  ');
+  if (choice === '3') return 'setup';
   if (choice === '2') args.push(await ask('Sage address  '));
-  else if (choice !== '1') usage(prompt + '.');
+  else if (choice !== '1') usage('Choose 1, 2 or 3.');
   return 'connect';
 }
 
@@ -112,10 +108,9 @@ async function main() {
     return json ? console.log(JSON.stringify({ guide })) : print(guide.trimEnd());
   }
   if (installer.includes(command)) {
-    if (!hasInstaller) usage('This preview supports existing Sage workspaces only.');
     if (name || fromStdin) usage('Operator commands do not use workspace credentials.');
     const { runInstaller } = await import('./installer.mjs');
-    const deployed = await runInstaller(command, args, { json });
+    const deployed = await runInstaller(command, args, { json, open: launch });
     if (command === 'setup' && deployed?.origin && !json && interactive() &&
         /^y(es)?$/i.test(await ask('Connect a workspace now? [y/N] '))) {
       const alias = await ask('Profile name (Enter to use the host)  ');

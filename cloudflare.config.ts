@@ -1,7 +1,6 @@
-import { adminEmailHash } from './shared/admin-email.ts';
 import { bindings, defineConfig, exports } from "cf/config";
 
-import { assertDeployment, hostedAdminEmails, inWorkersBuilds, readInstance, localDb, buildFlag } from './config/instance.ts';
+import { adminEmailHash, assertDeployment, hostedAdminEmails, inWorkersBuilds, readInstance, localDb, buildFlag } from './config/instance.ts';
 
 // Local development uses .dev.vars or an emulated Access identity (README → Develop).
 const devIdentity = {

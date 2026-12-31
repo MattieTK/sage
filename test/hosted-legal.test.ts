@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { distributionNotices, hostedSite, legalPage, legalPages } from '../src/home/legal';
+import { paths } from '../src/home/site/catalogue';
 import { signInPage } from '../worker/pages';
 
 it('credits inline artwork and every CSS package alongside the generated JS report', () => {
@@ -55,10 +56,15 @@ it('never saves standalone pages as the offline app', () => {
   const respondWith = vi.fn();
   runInNewContext(readFileSync('scripts/sw.js', 'utf8'), {
     self: { addEventListener: (name: string, fn: (e: unknown) => void) => { listeners[name] = fn; } },
-    URL, location: { origin },
+    URL, location: { origin }, fetch: () => new Promise(() => {}),
   });
-  for (const path of ['/privacy', '/terms/', '/terms.html', '/privacy.html?test', '/demo', '/licenses.txt']) {
+  for (const path of ['/privacy', '/terms/', '/terms.html', '/privacy.html?test', '/demo', '/licenses.txt',
+    ...paths, '/compare/', '/compare/logseq/', '/compare/logseq.html', '/guides/search?from=mail', '/sitemap.xml', '/robots.txt', '/llms.txt']) {
     listeners.fetch({ request: { method: 'GET', mode: 'navigate', url: origin + path }, respondWith });
   }
   expect(respondWith).not.toHaveBeenCalled();
+  for (const path of ['/', '/features-list', '/p/compare', '/tasks']) {
+    listeners.fetch({ request: { method: 'GET', mode: 'navigate', url: origin + path }, respondWith });
+  }
+  expect(respondWith).toHaveBeenCalledTimes(4);
 });

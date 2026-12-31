@@ -35,6 +35,31 @@ it('uses real anchored comments, including resolution, undo and reset', () => {
   expect(threadsOnPage(fresh.store, fresh.journal.id)[0].replies).toHaveLength(0);
 });
 
+it('brings back what someone asked for two weeks ago, linked to the line it was said on', () => {
+  const { store, journal, catchUp, asked } = sampleWorkspace(me);
+  const thread = threadsOnPage(store, journal.id).find(t => t.block?.id === catchUp.id)!;
+  expect(thread.start.text).toContain(`((${asked.id}))`);
+  expect(asked.text).toBe('Wants to run the next workshop');
+  expect(asked.pageId).not.toBe(journal.id);
+  // A comment, so the meeting's own line is as it was written.
+  expect(store.block(catchUp.id)?.text).toBe('09:30  One-to-one with [[Maya]]');
+});
+
+it('adds the passport task as the agent, before it runs out and before the flight', () => {
+  const { ws, store, planTrip } = sampleWorkspace(me);
+  expect(store.pageByTitle('Lisbon')).toBeUndefined();
+  const { page, task } = planTrip();
+  expect(planTrip()).toEqual({ page, task });
+  const day = (text: string) => text.match(/@(\d{4}-\d\d-\d\d)/)![1];
+  const expires = store.blocksOfPage(store.pageByTitle('Household')!.id).find(b => b.text.startsWith('Passport'))!;
+  const due = day(store.block(task)!.text);
+  const flight = day(store.childrenOf(page, null)[0].text);
+  expect(due < day(expires.text) && day(expires.text) < flight).toBe(true);
+  expect(threadsOnPage(store, page)[0].start.text).toContain('[[Household]]');
+  expect(store.block(task)?.createdBy).toBe('agent:ahead');
+  expect(ws.query('@todo').blocks.map(b => b.id)).toContain(task);
+});
+
 it('presents the sample board as a live chart and keeps reminders in speaker notes', () => {
   const { store, ws, update, workshop } = sampleWorkspace(me);
   const deck = buildDeck(store, update.id);
@@ -102,12 +127,12 @@ it('shows the meeting attendees as native People links above the sample recap', 
   expect(ws.query('@linkto="Jo"').blocks.map(b => b.id)).toContain(meeting.id);
 });
 
-it('keeps all three agent suggestions in the sample inbox and clears assignments on reset', async () => {
+it('keeps every agent comment in the sample inbox and clears assignments on reset', async () => {
   const { deviceActivity, inboxItems } = await import('../shared/inbox');
   const { assignThread } = await import('../shared/comments');
   const { store, ws, task } = sampleWorkspace(me);
   const events = deviceActivity(store, 0).events;
-  expect(inboxItems(store, events)).toHaveLength(3);
+  expect(inboxItems(store, events)).toHaveLength(4);
   expect(deviceActivity(store, events.at(-1)!.n).events).toHaveLength(0);
   const thread = store.threadStarts({ blockId: task.id })[0];
   assignThread(ws, thread.id, 'agent:planning');

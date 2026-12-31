@@ -2,6 +2,7 @@
 // tomorrow, next Monday, a new page in the default collection, or any chosen page). Shared by the mobile
 // FAB, PWA Web Share Target, Command Palette, REST /api/v1/capture (iOS Shortcuts / Siri / Raycast), and CLI.
 import { isListed } from './archive';
+import { parseInline } from './inline';
 import { flagByMarker } from './types';
 import type { Store } from './store';
 import type { Workspace } from './workspace';
@@ -142,4 +143,16 @@ export function applyCapture(
   const md = /^(?:[-*+]|#{1,6})\s/.test(formatted) ? formatted : `- ${formatted.replace(/\n/g, '\n  ')}`;
   const created = ws.insertMarkdown(page.id, md);
   return { pageId: page.id, pageTitle: ws.pageTitle(page), blockId: created[0]?.id };
+}
+
+/**
+ * The line someone wrote on the homepage becomes the first one in their journal. A page it links to is made
+ * too, so the link opens something.
+ */
+export function keepFirstLine(ws: Workspace, markdown: string) {
+  ws.transact(() => {
+    const page = ws.journal(todayIso());
+    for (const block of ws.insertMarkdown(page.id, markdown, { after: null })) for (const node of parseInline(block.text))
+      if (node.t === 'page' && !ws.store.pageByTitle(node.title)) ws.createPage({ title: node.title });
+  });
 }

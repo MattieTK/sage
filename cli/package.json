@@ -1,7 +1,7 @@
 {
   "name": "@mattietk/sage",
   "license": "MIT",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Connect to a Sage workspace or manage your own Cloudflare installation",
   "homepage": "https://sage.tk.gg",

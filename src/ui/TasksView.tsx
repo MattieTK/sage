@@ -13,7 +13,7 @@ import { Outliner } from './outliner/Outliner';
 import { InlineContext } from './outliner/Inline';
 import { openDatePicker } from './DatePicker';
 import { setBlockDate, firstDateToken, scheduleToday } from './outliner/commands';
-import { todayQuery, useToday } from './dayPlan';
+import { isExample, todayQuery, useToday } from './dayPlan';
 import { PlanButton } from './PlanButton';
 import { openMenu } from './Menu';
 import { cx, MOD } from './util';
@@ -155,7 +155,7 @@ export function TasksView({ panelId }: { panelId: string }) {
   // (the most recently edited were kept, not the soonest due). What's mounted is capped per group instead.
   const result = useData(app.store, () => app.ws.query(query, { limit: Infinity, vars: tab === 'today' ? vars : undefined }), [query, me, day, journalId]);
   const tasks = useMemo(() => {
-    const bs = result.blocks.filter((b) => b.type === 'task');
+    const bs = result.blocks.filter((b) => b.type === 'task' && !(tab === 'today' && isExample(b)));
     if (tab === 'done') return bs.sort((a, b) => closedOf(b) - closedOf(a));
     // ties by creation, not last edit, so editing a task doesn't move it
     return bs.sort((a, b) => (dueOf(a) ?? '9999').localeCompare(dueOf(b) ?? '9999') || b.createdAt - a.createdAt);
@@ -212,12 +212,11 @@ export function TasksView({ panelId }: { panelId: string }) {
     setPrefs({ folded: folded.has(k) ? prefs.folded.filter((x) => x !== k) : [...prefs.folded, k] });
   };
 
-  // `total` counts every match before the limit, so a limit of 0 counts without collecting anything
   const counts = useData(
     app.store,
     () => ({
-      overdue: app.ws.query('@todo not @canceled @overdue', { limit: 0 }).total,
-      today: app.ws.query(todayQ, { limit: 0, vars }).total,
+      overdue: app.ws.query('@todo not @canceled @overdue', { limit: Infinity }).blocks.filter((b) => !isExample(b)).length,
+      today: app.ws.query(todayQ, { limit: Infinity, vars }).blocks.filter((b) => !isExample(b)).length,
     }),
     [todayQ, journalId, me],
   );

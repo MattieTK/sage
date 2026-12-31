@@ -1,5 +1,5 @@
 import { hostPoll, voteTitle } from './poll';
-import { booking } from './sample';
+import { booking, meeting as oneToOne, trip } from './sample';
 import { addThread } from '../../shared/comments';
 import { todayIso, iso, today, addDays } from '../../shared/dates';
 import { HLC } from '../../shared/hlc';
@@ -81,6 +81,16 @@ export function sampleWorkspace(me: Member) {
   for (const name of ['Maya', 'Jo']) {
     seed.createPage({ title: name, collectionId: people.id, props: { email: name.toLowerCase() + '@example.com' } });
   }
+  // What Maya asked for a fortnight ago, and the comment that brings it back up today.
+  const before = addDays(today(), -14);
+  const earlier = seed.journal(iso(before), me.id);
+  seed.insertMarkdown(earlier.id, `- 09:30  One-to-one with [[Maya]]
+  - Twelve people came to the workshop
+  - ${oneToOne.asked}
+  - [x] Send the feedback survey`);
+  const asked = store.childrenOf(earlier.id, store.childrenOf(earlier.id, null)[0].id)[1];
+  const catchUp = seed.createBlock({ pageId: journal.id }, { text: '09:30  One-to-one with [[Maya]]' });
+  seed.insertMarkdown(journal.id, '- [ ] Dates for the next workshop', { parentId: catchUp.id });
   const meeting = seed.createBlock({ pageId: journal.id }, { text: '10:00  Weekly planning · [[Maya]], [[Jo]]' });
   const minutes = { pageId: journal.id, parentId: meeting.id };
   const summary = seed.createBlock(minutes, { text: 'Meeting recap pending' });
@@ -91,9 +101,28 @@ export function sampleWorkspace(me: Member) {
   addThread(agent, { blockId: summary.id, quote: summary.text,
     text: 'From the sample Meet notes · Weekly planning, 10:00. Add this recap to your journal?',
     suggest: 'Maya confirmed twelve guests. We agreed to send directions and choose a discussion host.' });
+  const reader = workspace({ id: 'agent:meetings', name: oneToOne.agent, isAgent: true });
+  members.push({ ...reader.actor, handle: 'meetings', role: 'member' });
+  addThread(reader, { blockId: catchUp.id, text: `${oneToOne.comment(`On @${iso(before)}`)} ((${asked.id}))` });
   addThread(agent, { blockId: log.id, quote: log.text,
     text: 'From today’s sample agent log. Keep this in your journal?',
     suggest: 'Reviewed six projects and flagged the change in guest numbers. Two projects are complete.' });
+  // Made when it's asked for, so a holiday isn't sitting among the team's projects.
+  let lisbon: { page: string; task: string } | undefined;
+  function planTrip() {
+    if (lisbon) return lisbon;
+    const day = (days: number) => '@' + iso(addDays(today(), days));
+    seed.createPage({ title: trip.source, collectionId: 'notes', icon: 'ti-home',
+      markdown: `- Boiler serviced every spring\n- Passport runs out ${day(81)}\n- Spare keys are with Sam` });
+    const page = seed.createPage({ title: trip.page, collectionId: 'notes', icon: 'ti-plane',
+      markdown: `- Flying out with Jo ${day(88)}\n- [x] Book the flights\n- [ ] Find a flat near the river\n- [ ] Ask Sam to feed the cat` });
+    const ahead = workspace({ id: 'agent:ahead', name: trip.agent, isAgent: true });
+    members.push({ ...ahead.actor, handle: 'ahead', role: 'member' });
+    ahead.insertMarkdown(page.id, `- [ ] ${trip.task} ${day(4)}`);
+    const task = store.childrenOf(page.id, null).at(-1)!;
+    addThread(ahead, { blockId: task.id, text: `${trip.comment(day(81))} The date is on [[${trip.source}]].` });
+    return lisbon = { page: page.id, task: task.id };
+  }
   // Start the visitor with an empty undo history.
-  return { store, ws: workspace(me), members, journal, task, collection, workshop, notes, update, discussion, summary, log };
+  return { store, planTrip, catchUp, asked, ws: workspace(me), members, journal, task, collection, workshop, notes, update, discussion, summary, log };
 }

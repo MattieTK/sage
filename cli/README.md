@@ -2,6 +2,13 @@
 
 Connect to a Sage workspace, search and edit notes, or install Sage on your Cloudflare account. Requires Node.js 22.18+ on the 22.x line or Node.js 24+ and npm.
 
+```sh
+npm install --global @mattietk/sage@preview
+sage
+```
+
+To run a command without installing the CLI, use `npx @mattietk/sage@preview` in place of `sage`, for example `npx @mattietk/sage@preview setup --plan`.
+
 Run `sage` in a terminal for the first-run menu, `sage help` for commands or `sage guide` to reopen this guide. To connect, run
 
 ```sh
@@ -36,12 +43,12 @@ sage doctor
 sage upgrade --plan
 ```
 
-For Cloudflare setup, use Node.js 22.19+ on the 22.x line or 24+. The full installer includes the matching Sage application. Setup verifies its digest, installs locked dependencies using npm and runs the release’s Cloudflare CLI. No GitHub download or separate `cf` installation is required. Cloudflare charges may apply.
+For Cloudflare setup, use Node.js 22.19+ on the 22.x line or 24+. Setup downloads the Sage source that matches this CLI from [GitHub](https://github.com/MattieTK/sage), checks it against the digest in the package, installs its locked dependencies using npm and runs its own Cloudflare CLI. You don’t need Git or a separate `cf`. A CLI built from a checkout uses that checkout’s source instead. Cloudflare charges may apply.
 
 ### Private installation
 
-1. Use an active Cloudflare domain and a Cloudflare One team. Have permission to manage Workers, DNS, Access applications, Secrets Store, KV and D1.
-2. Run `sage setup`. Sign in to Cloudflare if prompted. Select the account, hostname and owner email. Sage checks for collisions before provisioning. If the account has no Secrets Store, an administrator can open the dashboard link shown in the terminal and then continue.
+1. Use an active Cloudflare domain. Have permission to manage Workers, DNS, Zero Trust, Secrets Store, KV and D1.
+2. Run `sage setup`. Sign in to Cloudflare if prompted. Select the account, hostname and owner email. Sage checks for collisions before provisioning. If the account has no Cloudflare One team, setup creates one. If it has no Secrets Store, setup opens the Cloudflare page that creates it and continues when it’s ready.
 3. Check the plan and confirm. Sage verifies a recovery backup in your OS credential store before creating the content secret. It configures owner-only Access, a separate token API path, D1 and KV. Review the dry run before confirming deployment.
 4. Open the new site and sign in. To manage instance settings, add your Sage account ID from Settings → Account to the `admins` array in `sage.instance.json`, then run `sage upgrade` for that directory.
 

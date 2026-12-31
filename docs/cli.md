@@ -1,12 +1,22 @@
 # Sage CLI
 
-The CLI runs from an npm package or a checkout. A workspace connection and a Cloudflare installation are independent. You can connect to a hosted or self-hosted workspace without a Cloudflare account.
+The CLI runs from its npm package or a checkout. A workspace connection and a Cloudflare installation are independent. You can connect to a hosted or self-hosted workspace without a Cloudflare account.
 
-To [connect to an existing workspace](#connect), run `npm install --global @mattietk/sage@preview` and then `sage connect`. The npm preview contains the workspace client only. If you also want to install or upgrade a server, use the full CLI below. Both versions provide the same `sage` command, so a global install replaces the other version.
+## Install the CLI
 
-## Install the CLI from source
+Use npm with Node.js 22.19+ on the 22.x line or 24+. We recommend Node.js 24.
 
-Use npm with Node.js 22.19+ on the 22.x line or 24+. We recommend Node.js 24. Clone the Sage repository, then install from its root.
+```sh
+npm install --global @mattietk/sage@preview
+sage connect                        # use a workspace you already have
+sage setup                          # or install Sage on your Cloudflare account
+```
+
+To run one command without installing anything, use `npx @mattietk/sage@preview setup`. The package names one commit of the [public repository](https://github.com/MattieTK/sage) and a digest of its application files. Setup and upgrades download that commit into a temporary directory and stop if anything differs. You don't need Git.
+
+### Install from source
+
+To deploy your own changes to Sage, build the CLI from your checkout instead. It carries that checkout's source and never downloads another. Both provide the same `sage` command, so a global install replaces the other one.
 
 ```sh
 git clone https://github.com/MattieTK/sage.git
@@ -16,7 +26,7 @@ sage setup --plan
 sage setup
 ```
 
-`npm run cli:install` bundles this copy of Sage and installs its `sage` command in your global npm prefix. You can skip `npm ci` in the checkout. `sage setup --plan` previews the private defaults offline. `sage setup` starts [guided setup](#install-on-cloudflare), which installs the locked dependencies in a temporary directory and asks before creating resources and again before deployment. To avoid a global install, use the local package below.
+`npm run cli:install` bundles this copy of Sage and installs its `sage` command in your global npm prefix. You can skip `npm ci` in the checkout. Raise `version` in `cli/package.json` when you change the source, since an installation refuses different contents under the same version. `sage setup --plan` previews the private defaults offline. `sage setup` starts [guided setup](#install-on-cloudflare), which installs the locked dependencies in a temporary directory and asks before creating resources and again before deployment. To avoid a global install, use the local package below.
 
 ## Try the package locally
 
@@ -25,12 +35,12 @@ Run these commands from the repository root to install into an isolated director
 ```sh
 npm run cli:pack
 unset SAGE_RELEASE_FILE
-npm install --prefix ./dist/pilot ./dist/cli/mattietk-sage-0.1.5.tgz
+npm install --prefix ./dist/pilot ./dist/cli/mattietk-sage-0.1.6.tgz
 ./dist/pilot/node_modules/.bin/sage help
 ./dist/pilot/node_modules/.bin/sage setup --plan
 ```
 
-Below, use that binary in place of `sage`. The tarball includes the application source and a local guide (`sage guide`). Setup verifies the bundled archive before extraction. Set `SAGE_RELEASE_FILE` only to test an identical copy. An override from an older build with a different digest will fail verification. To run client commands directly from a checkout use `node cli/sage.mjs`. Run `npm install --prefix cli` first for credential storage. Keep optional dependencies enabled.
+Below, use that binary in place of `sage`. The tarball includes the application source and a local guide (`sage guide`). Setup verifies the source before extraction. Set `SAGE_RELEASE_FILE` to a `sage-source` archive from `npm run cli:pack` to install without GitHub. It must hold the same source as the CLI. To run client commands directly from a checkout use `node cli/sage.mjs`. Run `npm install --prefix cli` first for credential storage. Keep optional dependencies enabled.
 
 ## Connect
 
@@ -82,7 +92,7 @@ Mirrors and exports contain plaintext content. Protect the directory and keep it
 
 ## Install on Cloudflare
 
-For a private site, use a Cloudflare account with an active domain and a Cloudflare One team. Sign in with an account that can manage Workers, DNS, Access applications, D1, KV and Secrets Store. Sage installs the release’s locked `cf` version in a temporary directory. It uses the Cloudflare login on this machine and can launch `cf auth login` if needed. Workspace tokens play no part in deployment.
+For a private site, use a Cloudflare account with an active domain. Sign in with an account that can manage Workers, DNS, Zero Trust, D1, KV and Secrets Store. Sage installs the release’s locked `cf` version in a temporary directory. It uses the Cloudflare login on this machine and can launch `cf auth login` if needed. Workspace tokens play no part in deployment.
 
 ```sh
 sage setup --plan                   # offline preview, no writes
@@ -96,10 +106,17 @@ sage setup --dir ~/.sage/instances/notes --host notes.example.org --owner you@ex
 ```
 
 1. **Choose the site.** Select an account and sign-in mode. Private is the default. Sage suggests a free Worker name and a hostname in an active zone. With `--host`, Workers AI defaults off unless you supply `--workers-ai`. Check the proposed owner email before confirming. It controls who can sign in through Access. It does not grant Sage instance administration.
-2. **Check the plan.** Sage lists the exact account, hostname, resources, login policy, backup destination and potential charges. An offline plan cannot check availability. Interactive setup stops on conflicting Workers, DNS targets, Access applications, databases, namespaces or secret names. If the account has no store yet, a Secrets Store administrator can open the [Secrets Store dashboard](https://dash.cloudflare.com/?to=/:account/secrets-store) and return to the waiting prompt. [Cloudflare documents this first-use step](https://developers.cloudflare.com/secrets-store/integrations/workers/).
+2. **Check the plan.** Sage lists the exact account, hostname, resources, login policy, backup destination and potential charges. An offline plan cannot check availability. Interactive setup stops on conflicting Workers, DNS targets, Access applications, databases, namespaces or secret names. See [new Cloudflare accounts](#new-cloudflare-accounts) if yours has no Cloudflare One team or Secrets Store.
 3. **Confirm provisioning.** For private setup Sage creates a content key and a separate Better Auth secret, reads back their recovery backup, then adds the content key to Secrets Store with Workers scope. It creates an owner-only Access application and a second application on `/api/v1` where Sage handles token authentication and CLI pairing. It provisions D1 and KV. No existing Access rules are edited.
 4. **Review the dry run.** Check the selected Worker, hostname and bindings. The second confirmation applies migrations and deploys. Sage checks the active Worker version, signed-out access and API token enforcement. Complete sign-in yourself to verify your identity provider. You can then connect a workspace.
 5. **Keep a separate secure backup.** Save the recovery entry and the private `installer.json` and `sage.instance.json` files outside this machine. Never rotate a content key to fix a failed installation. To manage the instance, add your Sage account ID to `admins` in `sage.instance.json` and run `sage upgrade` with the same directory. See [instance administration](setup.md#5-manage-this-instance).
+
+### New Cloudflare accounts
+
+Private sign-in needs a Cloudflare One team, and the content key needs a Secrets Store. An account has one of each. Setup handles both if they're missing.
+
+- **Cloudflare One team.** Setup asks for a team name or lets Cloudflare generate one, lists the team in the plan and creates it after you confirm. A new team [signs people in with their Cloudflare login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/cloudflare/), limited to members of the account, so use a member's email address as the owner. If Cloudflare refuses, choose a team name and plan in the [Cloudflare One dashboard](https://one.dash.cloudflare.com/) and resume.
+- **Secrets Store.** Cloudflare creates the store when an administrator [first opens its page](https://developers.cloudflare.com/secrets-store/integrations/workers/). Setup opens that page and continues by itself when the store appears. `cf` has no command to create a store yet. If you set `CLOUDFLARE_API_TOKEN` with permission to edit Secrets Store, setup creates it through the API after you confirm the plan, and you don't need the dashboard.
 
 ### Recovery storage and manual options
 
@@ -114,7 +131,7 @@ Repeat `sage setup` with the same `--dir` to resume interrupted creation. Sage c
 
 After an interrupted upload, check Cloudflare’s deployment history. Repeat the original command (`sage setup` or `sage upgrade`) with the same directory, CLI release and unchanged profile. Sage can record a completed upload without deploying again when the active version serves all traffic and matches the saved upload tag. If the deployment changed independently, stop and reconcile it with your installation records.
 
-Keep the original full CLI tarball for recovery. For an update, install a newer full CLI release and use the original operator directory. The installer rejects downgrades and different source archives carrying the same version. If you built a different checkout at the same version, reinstall the original tarball or wait for the next version. Leave the saved version and digest intact.
+For an update, install a newer CLI (`npm install --global @mattietk/sage@preview`) and use the original operator directory. The installer rejects downgrades and different source carrying the same version. To resume with an earlier release, install its exact version, such as `@mattietk/sage@0.1.6-preview.1`. If you built the CLI from a checkout, keep its tarball. Leave the saved version and digest intact.
 
 ```sh
 sage doctor
@@ -122,8 +139,8 @@ sage upgrade --plan
 sage upgrade
 ```
 
-Doctor and the upgrade plan need Cloudflare read access and npm access or a populated npm cache for the locked dependencies. They report the selected installation and pending migrations. Doctor also checks the live site without signing in. If live checks fail after deployment, fix the issue or allow time for DNS propagation and rerun `sage doctor`. The deployment is already recorded. The installer checks for changed accounts, Workers, deployments, resource IDs, storage settings and previously applied migration files. A CLI update alone never deploys. Use one deployment owner for each site. Existing [hosted installations](deployments.md) stay on Workers Builds and cannot be adopted by this wizard.
+Doctor and the upgrade plan need Cloudflare read access, GitHub for the pinned source, and npm or a populated npm cache for the locked dependencies. They report the selected installation and pending migrations. Doctor also checks the live site without signing in. If live checks fail after deployment, fix the issue or allow time for DNS propagation and rerun `sage doctor`. The deployment is already recorded. The installer checks for changed accounts, Workers, deployments, resource IDs, storage settings and previously applied migration files. A CLI update alone never deploys. Use one deployment owner for each site. Existing [hosted installations](deployments.md) stay on Workers Builds and cannot be adopted by this wizard.
 
 ## Check the local installer
 
-Run `npm run cli:pack` and `node scripts/verify-cli.mjs` to check the package offline. The full installer contains the application source and is marked private to prevent accidental publication to npm. Keep the exact archive you used for each install or upgrade.
+Run `npm run cli:pack` and `node scripts/verify-cli.mjs` to check the package offline. A package built this way contains your checkout and is marked private so it can't be published to npm by accident. Keep the exact archive you used for each install or upgrade.

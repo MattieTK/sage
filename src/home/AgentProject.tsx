@@ -32,7 +32,7 @@ export function AgentProject({ tryPlan }: { tryPlan: () => void }) {
   return <section className="hm-block hm-project" id="agent-example">
     <div className="hm-narrative">
       <h2>Put your agent <em>to work in Sage.</em></h2>
-      <p>Connect your own agent through MCP or the Sage CLI. Give it read access to look up data in one workspace. Allow edits and it can turn your notes into projects, tasks and interactive artifacts.</p>
+      <p>Connect Claude or any other agent through MCP or the Sage CLI. Let it read, or let it turn notes into projects, tasks and small apps. Every edit carries its name, so you can check it and undo it.</p>
       <div className="hm-operations" role="group" aria-label="Explore the steps in a sample agent run">
         {steps.map(({ name, icon }, i) => <button key={name} aria-pressed={step === i} onClick={() => select(i)}>
           <i aria-hidden="true" className={'ti ti-' + icon} />{name}

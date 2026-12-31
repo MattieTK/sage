@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline/promises';
-import { accessFor, checkHost, checkKey, checkWorker, cloudflare, findResource, requiredSecrets, resources } from './installer-cf.mjs';
+import { accessFor, checkHost, checkKey, checkWorker, cloudflare, ensureStore, findResource, requiredSecrets, resources } from './installer-cf.mjs';
 import { inspectAccess, ensureAccess } from './access.mjs';
 import { inspectSecret, ensureSecrets } from './installer-secrets.mjs';
 import { verifyInstall } from './verify-install.mjs';
@@ -71,7 +71,7 @@ function plan(site, account, dir, version, state) {
     database: site.db.name, oauth: site.worker + '-oauth', workersAI: site.workersAI === false ? 'Off' : 'On (billable)',
     analytics: site.analytics || 'Off', admins: site.admins ?? [],
     ...(state?.owner ? { owner: state.owner } : {}),
-    ...(site.contentKey ? { store: site.contentKey.storeId, secret: site.contentKey.secretName } : {}),
+    ...(site.contentKey ? { store: site.contentKey.storeId || 'New Secrets Store', secret: site.contentKey.secretName } : {}),
     ...(!version && state?.generate ? { backup: state.generate.file || 'OS credential store' } : {}),
     required: [privateSite ? (state?.managedAccess ? 'Owner-only Access and token API exception' : 'Existing Cloudflare Access')
       : 'GitHub callback https://' + (site.host || '<host>') + '/api/auth/callback/github',
@@ -124,7 +124,7 @@ function preflight(validate, site, state) {
     ...(partial && state.managedAccess && !site.access ?
       { access: { teamDomain: 'pending.cloudflareaccess.com', aud: '0'.repeat(64) } } : {}),
     ...(partial && state.generate && !state.keyId && site.contentKey.sha256 === '' ?
-      { contentKey: { ...site.contentKey, sha256: 'f'.repeat(64) } } : {}),
+      { contentKey: { ...site.contentKey, storeId: site.contentKey.storeId || 'f'.repeat(32), sha256: 'f'.repeat(64) } } : {}),
   });
 }
 
@@ -137,7 +137,7 @@ function verifyAccess(cf, site, state) {
   const found = inspectAccess(cf, site.host, state.owner, state.managedAccess);
   if (site.access && (!isDeepStrictEqual(found.access, site.access) || found.create.length))
     throw Error('Managed Access changed. Check the original applications and policies.');
-  return found.create;
+  return [...(found.teamDomain ? [] : ['Cloudflare One team']), ...found.create.map(host => 'Access ' + host)];
 }
 
 async function liveChecks(site) {
@@ -189,7 +189,7 @@ function checkVersion(state) {
     throw new Error('Refusing to downgrade an existing installation. Use a current Sage CLI.');
 }
 
-async function install(command, options, dir, cwd, json, ask) {
+async function install(command, options, dir, cwd, json, ask, open) {
   const file = join(dir, 'installer.json');
   const profile = join(dir, 'sage.instance.json');
   const setup = command === 'setup';
@@ -228,7 +228,7 @@ async function install(command, options, dir, cwd, json, ask) {
   const { validate } = await import(pathToFileURL(join(cwd, 'config/instance.ts')).href);
   const cf = cloudflare(cwd);
   const operator = await accountFor(cf, account, readonly ? null : ask);
-  const state = saved ?? await newInstallation(options, ask, cf, operator.id);
+  const state = saved ?? await newInstallation(options, ask, cf, operator.id, open);
   let site = state.site;
   if (options['recovery-file']) {
     const path = resolve(options['recovery-file']);
@@ -256,10 +256,10 @@ async function install(command, options, dir, cwd, json, ask) {
   const active = checkWorker(cf, site, state.worker, state.upload?.tag);
   const recovered = active && active.deployment !== state.worker?.deployment;
   await checkHost(cf, site, state.account, active);
-  const accessToCreate = verifyAccess(cf, site, state);
-  const create = accessToCreate.map(host => 'Access ' + host);
+  const create = verifyAccess(cf, site, state);
   if (state.generate && !state.keyId && !active) {
-    if (!inspectSecret(cf, site, state.recovery)) create.push('Secret ' + site.contentKey.secretName);
+    if (!site.contentKey.storeId) create.push('Secrets Store');
+    if (!site.contentKey.storeId || !inspectSecret(cf, site, state.recovery)) create.push('Secret ' + site.contentKey.secretName);
   } else state.keyId = checkKey(cf, site, state.keyId);
   const pending = resources.map(resource => ({ resource, ...findResource(cf, resource, site) }));
   for (const { resource, name, id, expected } of pending) {
@@ -316,6 +316,11 @@ async function install(command, options, dir, cwd, json, ask) {
   }
   state.site = site;
   persist();
+  if (setup && !site.contentKey.storeId) {
+    message('Creating the Secrets Store…');
+    site.contentKey.storeId = await ensureStore(cf, state.account);
+    persist();
+  }
   if (setup && state.generate) {
     message('Verifying the recovery backup and provisioning the content secret…');
     const generated = await ensureSecrets(cf, state, cwd, persist, {
@@ -377,7 +382,7 @@ async function install(command, options, dir, cwd, json, ask) {
   return complete(checkWorker(cf, site, state.worker, state.upload.tag));
 }
 
-export async function runInstaller(command, args, { json = false, ask = process.stdin.isTTY && process.stderr.isTTY ? prompt : null } = {}) {
+export async function runInstaller(command, args, { json = false, open, ask = process.stdin.isTTY && process.stderr.isTTY ? prompt : null } = {}) {
   if (!['setup', 'doctor', 'upgrade'].includes(command)) throw new Error('Unknown installer command');
   const string = { type: 'string' }, bool = { type: 'boolean' };
   const { values } = parseArgs({ args, options: {
@@ -411,7 +416,7 @@ export async function runInstaller(command, args, { json = false, ask = process.
       try { writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 }); locked = true; }
       catch { throw new Error('Check for an active installer. Remove ' + lock + ' only after confirming it stopped.'); }
     }
-    return await install(command, values, dir, cwd, json, ask);
+    return await install(command, values, dir, cwd, json, ask, open);
   } finally {
     if (locked) rmSync(lock, { force: true });
     rmSync(cwd, { recursive: true, force: true });

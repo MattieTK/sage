@@ -213,9 +213,15 @@ export function tutorial(ws: Workspace) {
   - [ ] Remove the tutorial: open [Settings → Data](/settings/data) and, at the bottom, choose **Remove tutorial**. The lessons go to the trash; pages you made and lines you wrote in your journal stay.`,
   );
 
-  // today's journal shows where to begin
+  // The first thing a new person sees is today's journal, so it teaches by doing: write a line, date it, find
+  // it again. These lines are siblings, not a list under a heading, so that Enter after any of them makes a line
+  // that stays when the tutorial is removed.
   const j = ws.journal(todayIso(), me);
-  ws.insertMarkdown(j.id, '- Started the Sage tutorial: [[Start here]]');
+  ws.insertMarkdown(j.id, `- Welcome to Sage. This is your journal. It has a page for every day, and you can write anything here.
+- [ ] Add something you need to do: press **Enter** at the end of this line and write it down
+- [ ] Give it a day: at the end of your line, type \`@\` then \`today\`, and pick the date
+- [ ] Open **Tasks** in the sidebar. It's there too, and you can tick it in either place.
+- After that, take the short tour in [[Start here]], [import your notes](/settings/data) or [connect an agent](/settings/agents).`);
 
   addPins(ws, [start.id]);
 }

@@ -26,9 +26,18 @@ beforeEach(() => {
   writeFileSync(file('secrets.env'), 'BETTER_AUTH_SECRET=' + secret, { mode: 0o600 });
   writeFileSync(file('calls'), '');
   writeFileSync(file('test.mjs'), `
+    import { appendFileSync, existsSync, unlinkSync } from 'node:fs';
     import { runInstaller } from './installer.mjs';
     globalThis.fetch = async (url, init) => {
       const origin = new URL(url);
+      if (origin.pathname.endsWith('/secrets_store/stores')) {
+        if (url !== 'https://api.cloudflare.com/client/v4/accounts/${account}/secrets_store/stores' || init.method !== 'POST' ||
+            init.redirect !== 'error' || init.headers.Authorization !== 'Bearer fake-cf') throw Error('Unexpected store request');
+        appendFileSync('calls', 'store ' + JSON.parse(init.body).name + '\\n');
+        unlinkSync('no-store');
+        if (existsSync('lost-store')) throw Error('lost response');
+        return Response.json({ success: true });
+      }
       if (['notes.example.org','sage-2.example.org','notes.studio.workers.dev'].includes(origin.hostname)) {
         if (process.env.FAIL_CHECK) return new Response('login', {status:200});
         if (origin.pathname==='/api/v1/whoami')
@@ -45,13 +54,14 @@ beforeEach(() => {
       return Response.json({result:{subdomain:'studio'}});
     };
     const ask = async (label,fallback) => { if(fallback) return fallback;
-      if (label.startsWith('Press Enter')) return '';
+      if (label.startsWith('Team name')) return process.env.TEAM ?? '';
       if (label.startsWith('Sign-in')) return 'private';
       if (process.env.CANCEL && label.includes(process.env.CANCEL)) return 'cancel';
       return label.match(/“(.*)”/)[1];
     };
     try {
-      await runInstaller(process.argv[2],process.argv.slice(3),{ask,json:!!process.env.JSON_OUTPUT});
+      await runInstaller(process.argv[2],process.argv.slice(3),{ask,json:!!process.env.JSON_OUTPUT,
+        open: url => appendFileSync('calls', 'open ' + url + '\\n')});
     } catch (e) { console.error(e.message); process.exitCode=1; }
   `);
   // The temporary release includes the real Sage build wrapper and validator.
@@ -92,6 +102,15 @@ beforeEach(() => {
     if (process.env.CLOUDFLARE_ACCOUNT_ID !== '${account}') throw Error('wrong account');
     if (args.startsWith('zones list')) out([{name:'example.org',status:'active',id:'z'}]);
     if (args.startsWith('dns records')) out([]);
+    const fail = (status, code) => { console.error('\\n' + JSON.stringify({error:{kind:'api',message:'${secret}',status,errors:[{code}]}})); process.exit(1); };
+    if (args === 'zero-trust organization create') {
+      store('team', body);
+      if (body.name === 'taken') fail(409, 12000);
+      fs.unlinkSync(home+'no-team');
+      out({auth_domain:'notes.cloudflareaccess.com'});
+    }
+    if (args.startsWith('zero-trust organization') && exists('no-team')) fail(404, 12000);
+    if (args.startsWith('zero-trust organization') && exists('no-permission')) fail(403, 10000);
     if (args.startsWith('zero-trust organization')) out({auth_domain:'notes.cloudflareaccess.com'});
     if (args.startsWith('user get')) out({email:'owner@example.org'});
     if (exists('auto')) {
@@ -103,6 +122,7 @@ beforeEach(() => {
         if (exists('lost-response')) process.exit(1);
         out(app);
       }
+      if (args.startsWith('secrets-store stores list') && exists('no-store')) out([]);
       if (args.startsWith('secrets-store stores list') && exists('empty-store')) {
         fs.unlinkSync(home+'empty-store'); out([]);
       }
@@ -265,7 +285,7 @@ it('guides a fresh private install, recovers an Access response and checks manag
   const args = ['--recovery-file', file('backup.json')];
   const cancelled = run('setup', args, { CANCEL: 'setup sage-2' });
   expect(cancelled.stderr).toContain('Cancelled');
-  expect(cancelled.stderr).toContain('secrets-store');
+  expect(calls().match(/^open .*/gm)).toEqual(['open https://dash.cloudflare.com/' + account + '/secrets-store']);
   expect(existsSync(file('backup.json'))).toBe(false);
   expect(calls()).not.toMatch(/create|apply|^deploy\b/m);
   const first = run('setup', args);
@@ -297,3 +317,36 @@ it('guides a fresh private install, recovers an Access response and checks manag
   expect(run('upgrade').stderr).toContain('policy changed');
   expect(calls()).not.toMatch(/create|apply|^deploy\b/m);
 }, 30000);
+
+it('sets up a brand new Cloudflare account, creating the team and the store only after the plan is confirmed', () => {
+  for (const name of ['auto', 'no-team', 'no-store', 'lost-store']) writeFileSync(file(name), '');
+  const args = ['--recovery-file', file('backup.json')];
+  const env = { CLOUDFLARE_API_TOKEN: 'fake-cf', TEAM: 'taken' };
+  const cancelled = run('setup', args, { ...env, CANCEL: 'setup sage-2' });
+  expect(cancelled.stdout).toMatch(/create +Cloudflare One team, Access sage-2\.example\.org, .*Secrets Store, Secret sage-2-content-v1/);
+  expect(cancelled.stdout).toContain('New Secrets Store');
+  expect(calls()).not.toMatch(/create|apply|^(deploy|open|store)\b/m);
+
+  const taken = run('setup', args, env);
+  expect(taken.stderr).toContain('If the name is taken');
+  expect(taken.stderr).not.toContain(secret);
+  expect(json('team')).toEqual({ name: 'taken', auth_domain: 'taken.cloudflareaccess.com' });
+  expect(json('site/installer.json').site.contentKey.storeId).toBe('b'.repeat(32));
+  expect(calls().match(/^store .*/gm)).toEqual(['store default_secrets_store']);
+
+  const done = run('setup', [], env);
+  expect(done.status, done.stderr).toBe(0);
+  expect(json('team')).toEqual({});
+  expect(json('site/installer.json').managedAccess).not.toHaveProperty('newTeam');
+  expect(json('site/sage.instance.json').access.teamDomain).toBe('notes.cloudflareaccess.com');
+  expect(calls().match(/^store/gm)).toHaveLength(1);
+  expect(calls().match(/applications create/g)).toHaveLength(2);
+}, 30000);
+
+it('never offers a new Cloudflare One team when the current one can’t be read', () => {
+  for (const name of ['auto', 'no-permission']) writeFileSync(file(name), '');
+  const result = run('setup', ['--recovery-file', file('backup.json')]);
+  expect(result.stderr).toContain('Check your Zero Trust permissions');
+  expect(calls()).not.toMatch(/create|apply|^deploy\b/m);
+  expect(existsSync(file('site/installer.json'))).toBe(false);
+}, 15000);

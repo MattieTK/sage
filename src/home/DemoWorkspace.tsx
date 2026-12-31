@@ -13,7 +13,7 @@ import { projectExample } from './project';
 import { sampleActions } from './sample';
 import { sampleWorkspace } from './demo';
 
-const { store, ws, members, collection, task, journal, update, discussion, notes, workshop } = sampleWorkspace(LOCAL_USER);
+const { store, ws, members, planTrip, catchUp, collection, task, journal, update, discussion, notes, workshop } = sampleWorkspace(LOCAL_USER);
 const openPlan = projectExample(ws, notes.id, collection.id);
 const ref = { id: 'sample', name: 'Team notebook', local: true, role: 'owner' };
 app.session.set({ user: null, workspaces: [ref], current: ref.id });
@@ -29,6 +29,17 @@ createRoot(document.getElementById('root')!).render(
     <HotkeysProvider><AgentInbox><Shell demo /></AgentInbox></HotkeysProvider>
   </QueryClientProvider>,
 );
+
+function openThread(page: string, line: string) {
+  if (page === journal.id) app.navigate({ kind: 'journal' });
+  else app.openPage(page);
+  requestAnimationFrame(() => {
+    const row = document.querySelector<HTMLElement>(`.row[data-id="${line}"]`);
+    if (row?.dataset.key && store.threadStarts({ blockId: line }).some(t => !t.resolvedAt))
+      openLineComments(row.dataset.key, page, line, { quote: null });
+    else app.toast({ title: 'No open comment on this line', message: 'Reset the sample to try it again.', ttl: 3000 });
+  });
+}
 
 // Use the same navigation and thread controls as the sidebar and margin marker.
 window.addEventListener('message', event => {
@@ -53,14 +64,12 @@ window.addEventListener('message', event => {
   }
   if (event.data === 'board') app.navigate({ kind: 'collection', collectionId: collection.id });
   if (event.data === 'search') app.navigate({ kind: 'search', q: '#planning' });
-  if (event.data === 'comment') {
-    app.navigate({ kind: 'journal' });
-    requestAnimationFrame(() => {
-      const row = document.querySelector<HTMLElement>(`.row[data-id="${task.id}"]`);
-      if (row?.dataset.key && store.threadStarts({ blockId: task.id }).some(t => !t.resolvedAt))
-        openLineComments(row.dataset.key, journal.id, task.id, { quote: null });
-      else app.toast({ title: 'No open suggestion on this line', message: 'Reset the sample to try it again.', ttl: 3000 });
-    });
+  if (event.data === 'comment') openThread(journal.id, task.id);
+  if (event.data === 'meeting') openThread(journal.id, catchUp.id);
+  if (event.data === 'trip') {
+    const trip = planTrip();
+    app.sync.update({ members: [...members] });
+    openThread(trip.page, trip.task);
   }
 });
 window.parent.postMessage('sample-ready', location.origin);

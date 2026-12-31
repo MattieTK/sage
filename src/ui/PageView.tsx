@@ -6,7 +6,7 @@ import { isAgentPage } from '../../shared/agents';
 import { flagByStatus, type Block, type Page } from '../../shared/types';
 import { buildScope } from '../../shared/calc';
 import { addDays, fromIso, iso, todayIso, journalTitle } from '../../shared/dates';
-import { inPlan, journalReferences, useToday } from './dayPlan';
+import { inPlan, isExample, journalReferences, useToday } from './dayPlan';
 import { PlanButton } from './PlanButton';
 import { DEFAULT_UPCOMING_QUERY } from '../../shared/query';
 import { app } from '../client/app';
@@ -447,7 +447,7 @@ function PlanRow({ b, day, readOnly }: { b: Block; day?: string | null; readOnly
 
 function UpcomingQuery({ page }: { page: Page }) {
   const q = useData(app.store, () => app.store.journalCollection()?.related?.trim() || DEFAULT_UPCOMING_QUERY, []);
-  const matched = useData(app.store, () => app.ws.query(q, { limit: 50, vars: { journaldate: page.journalDate!, journaluser: page.journalUser ?? app.me.id, journalpage: page.id } }).blocks.map((b) => b.id), [q, page.id]);
+  const matched = useData(app.store, () => app.ws.query(q, { limit: 50, vars: { journaldate: page.journalDate!, journaluser: page.journalUser ?? app.me.id, journalpage: page.id } }).blocks.filter((b) => !isExample(b)).map((b) => b.id), [q, page.id]);
   // ticking or editing a task leaves it in place until the page is reopened
   const held = useStableOrder(matched, `${q}\n${page.id}`, (id) => !!app.store.block(id));
   // A task scheduled while Upcoming is open may still be in its held rows.

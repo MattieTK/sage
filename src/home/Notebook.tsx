@@ -8,7 +8,7 @@ const examples = [
   { action: 'artifact', icon: 'app-window', name: 'Artifacts', text: 'An entire interactive app can live in a block. Vote for a discussion host, then check the result on the board.' },
 ] as const;
 
-export function Notebook({ ref }: { ref?: Ref<(action: 'comment' | 'plan') => void> }) {
+export function Notebook({ ref }: { ref?: Ref<(action: SampleAction) => void> }) {
   const [version, reset] = useState(0);
   const [selected, select] = useState<SampleAction>('tasks');
   const frame = useRef<HTMLIFrameElement>(null);
@@ -37,6 +37,8 @@ export function Notebook({ ref }: { ref?: Ref<(action: 'comment' | 'plan') => vo
   });
   const tip = examples.find(e => e.action === selected)?.text ?? ({
     plan: 'Try the new checklist, vote for a host or find Workshop plan on the board.',
+    meeting: 'Read the agent’s comment beside your one-to-one. Follow its link to the day Maya said it, or leave a reply.',
+    trip: 'The agent added the passport task and left a comment to say why. Open Household from the comment to check the date.',
     comment: 'Review the agent’s suggestion beside your booking. Accept it or leave a reply.',
   } as Partial<Record<SampleAction, string>>)[selected] ?? 'Explore the notebook. Reset at any time to get the original example back.';
   return <section id="product" aria-label="Interactive example workspace">

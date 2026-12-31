@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
 // The CLI runs directly in Node, independently of the web application.
 const cli = (name: string) => import('../cli/' + name + '.mjs');
-const { unpackRelease } = await cli('release');
+const { readArchive, serializeRelease, unpackRelease } = await cli('release');
 const { runMirror } = await cli('mirror');
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'sage-distribution-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 it('verifies the pinned source digest and paths before any extraction', () => {
-  const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-  const archive = (extra: string) => gzipSync(JSON.stringify({
+  const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+  const archive = (extra: string) => JSON.stringify({
     'package-lock.json': 'e30=', 'cloudflare.config.ts': 'eA==', [extra]: 'dGVzdA==',
-  }));
+  });
   const output = join(dir, 'release');
   const good = archive('src/main.tsx');
   expect(() => unpackRelease(output, good, 'f'.repeat(64))).toThrow(/integrity/);
@@ -33,8 +33,9 @@ it('verifies the pinned source digest and paths before any extraction', () => {
 });
 
 it('loads the application next to the CLI without a GitHub download and rejects a changed archive', () => {
-  const archive = gzipSync(JSON.stringify({ 'package-lock.json': 'e30=', 'cloudflare.config.ts': 'eA==' }));
-  const sha256 = createHash('sha256').update(archive).digest('hex');
+  const text = JSON.stringify({ 'package-lock.json': 'e30=', 'cloudflare.config.ts': 'eA==' });
+  const archive = gzipSync(text);
+  const sha256 = createHash('sha256').update(text).digest('hex');
   const source = join(dir, 'sage-source.json.gz');
   copyFileSync('cli/release.mjs', join(dir, 'release.mjs'));
   writeFileSync(join(dir, 'release.json'), JSON.stringify({ version: '1.0.0', sha256 }));
@@ -42,7 +43,7 @@ it('loads the application next to the CLI without a GitHub download and rejects 
   const extract = (env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', `
     import {extractRelease} from './release.mjs';
     globalThis.fetch = () => { throw Error('unexpected network request'); };
-    extractRelease('application');
+    await extractRelease('application');
   `], { cwd: dir, encoding: 'utf8', env: { HOME: dir, ...env } });
   expect(extract().stderr).toContain('Sage source is missing');
   writeFileSync(source, archive);
@@ -53,6 +54,53 @@ it('loads the application next to the CLI without a GitHub download and rejects 
   writeFileSync(source, 'unexpected content');
   expect(extract().stderr).toContain('integrity');
   expect(existsSync(join(dir, 'application'))).toBe(false);
+});
+
+it('downloads only the pinned commit, takes the application files and refuses anything that differs', () => {
+  // GitHub serves commits as git archives, so build one the same way.
+  const repo = join(dir, 'repo');
+  const long = 'src/' + 'deeply-nested-folder/'.repeat(9) + 'component.tsx';
+  const app: Record<string, string> = {
+    'package-lock.json': '{}', 'cloudflare.config.ts': 'x', 'src/main.tsx': 'é\n', [long]: 'long', 'LICENSE': '', 'worker/index.ts': 'y'.repeat(1500),
+  };
+  const others = { 'README.md': 'readme', 'test/app.test.ts': 'test', 'srcery/other.ts': 'other', 'src/home/valley.webp': 'art' };
+  for (const [path, body] of Object.entries({ ...app, ...others })) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), body);
+  }
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Sage', '-c', 'user.email=sage@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: repo });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'Release');
+  const commit = git('rev-parse', 'HEAD').toString().trim();
+  const archive = git('archive', '--format=tar.gz', '--prefix=sage-' + commit + '/', 'HEAD');
+  const files = readArchive(archive);
+  expect(Object.fromEntries([...files].map(([path, body]: [string, Buffer]) => [path, body.toString()]))).toEqual(app);
+
+  const { sha256 } = serializeRelease(files);
+  copyFileSync('cli/release.mjs', join(dir, 'release.mjs'));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '1.0.0' }));
+  const extract = (body: Buffer, digest = sha256, status = 200) => {
+    writeFileSync(join(dir, 'archive'), body);
+    writeFileSync(join(dir, 'release.json'), JSON.stringify({ version: '1.0.0', sha256: digest, commit }));
+    return spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { readFileSync } from 'node:fs';
+      import { extractRelease } from './release.mjs';
+      globalThis.fetch = async (url, init) => {
+        if (url !== 'https://codeload.github.com/MattieTK/sage/tar.gz/${commit}' || init.redirect !== 'error' || init.headers) throw Error('Unexpected request');
+        return new Response(readFileSync('archive'), { status: ${status} });
+      };
+      await extractRelease('application');
+    `], { cwd: dir, encoding: 'utf8', env: { HOME: dir } });
+  };
+  expect(extract(archive, 'f'.repeat(64)).stderr).toContain('integrity');
+  expect(extract(archive.subarray(0, 200)).stderr).toContain('integrity');
+  expect(extract(archive, sha256, 404).stderr).toContain('Could not download');
+  expect(existsSync(join(dir, 'application'))).toBe(false);
+  const good = extract(archive);
+  expect(good.status, good.stderr).toBe(0);
+  expect(readFileSync(join(dir, 'application', long), 'utf8')).toBe('long');
+  expect(existsSync(join(dir, 'application/README.md'))).toBe(false);
 });
 
 function fixture() {

@@ -6,8 +6,9 @@ import { HLC } from '../shared/hlc';
 import { Store, type EntityState } from '../shared/store';
 import type { Op } from '../shared/types';
 
-/** a timestamp `min` minutes from now, from another device */
-const ahead = (min: number, counter = 5) => HLC.format(Date.now() + min * 60_000, counter, 'remote');
+/** a timestamp `min` minutes from now, from another device; "now" is read once, so two of them compare by what was asked for */
+const start = Date.now();
+const ahead = (min: number, counter = 5) => HLC.format(start + min * 60_000, counter, 'remote');
 
 function watched() {
   const store = new Store();

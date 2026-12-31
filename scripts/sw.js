@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Standalone documents must never replace the offline app shell at '/'.
-  if (e.request.destination === 'iframe' || url.pathname === '/licenses.txt' || /^\/(demo|privacy|terms)(\.html)?\/?$/.test(url.pathname)) return;
+  if (e.request.destination === 'iframe' || url.pathname === '/licenses.txt' || /^\/(demo|privacy|terms|features|use-cases|compare|guides)(\.html|\/[a-z-]+(\.html)?)?\/?$|^\/(sitemap\.xml|robots\.txt|llms\.txt)$/.test(url.pathname)) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/mcp') || url.pathname.startsWith('/authorize') || url.pathname.startsWith('/oauth') || url.pathname.startsWith('/.well-known') || url.pathname === '/diag' || url.pathname === '/diag.html') return;
   const file = /^\/files\/([\w-]+)\//.exec(url.pathname);
   if (file) {

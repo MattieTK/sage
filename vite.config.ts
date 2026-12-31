@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { readInstance } from './config/instance.ts';
 import { demoAsset, demoImports } from './src/home/dev.ts';
 import { distributionNotices, hostedSite, legalPage, legalPages } from './src/home/legal/index.ts';
@@ -16,6 +16,11 @@ const namespace = site?.compatibility?.namespace ?? 'sage';
 const home = site?.deployment === 'public' || process.env.SAGE_DEV_HOME === 'on';
 
 const hosted = site ? hostedSite(site) : home;
+
+// The public pages are loaded when they're needed. Imported here, their words would be part of the config, and
+// the dev server would restart on every edit.
+const publicPages = async () =>
+  (await runnerImport<typeof import('./src/home/site/build.ts')>('./src/home/site/build.ts', { configFile: false, logLevel: 'error' })).module;
 
 const notices: Plugin = {
   name: 'sage-licenses',
@@ -35,7 +40,7 @@ const versionFile: Plugin = {
   configureServer(server) {
     if (!home) return;
     // An opaque sandbox requests the frontend modules with Origin: null.
-    server.middlewares.use((req, res, next) => {
+    server.middlewares.use(async (req, res, next) => {
       if (hosted) {
         const path = req.url?.split('?')[0];
         const page = legalPages.find(p => path === '/' + p || path === '/' + p + '.html' || path === '/' + p + '/');
@@ -44,6 +49,15 @@ const versionFile: Plugin = {
           return res.end(legalPage(page));
         }
       }
+      if (/^\/(features|use-cases|compare|guides|sitemap|robots|llms)\b/.test(req.url ?? '')) try {
+        const file = (await publicPages()).serveSite(req.url!, hosted);
+        if (file) {
+          res.setHeader('Content-Type', file.type);
+          return res.end(file.source);
+        }
+      } catch (e) {
+        return next(e);
+      }
       if (demoAsset(req.method, req.url ?? '', req.headers))
         res.setHeader('Access-Control-Allow-Origin', '*');
       next();
@@ -51,14 +65,15 @@ const versionFile: Plugin = {
   },
   transformIndexHtml: {
     order: 'post',
-    handler(html, ctx) {
+    async handler(html, ctx) {
       if (!home) return;
       if (ctx.filename.endsWith('/demo.html')) return ctx.server ? demoImports(html) : undefined;
-      return [{ tag: 'meta', attrs: { name: 'description', content: 'Write linked notes offline, plan your day and schedule agents to work in your workspace. Use hosted Sage or run it on your own Cloudflare account.' } }];
+      return (await publicPages()).headTags();
     },
   },
-  generateBundle() {
+  async generateBundle(_, bundle) {
     if (this.environment.name !== 'client') return;
+    if (home) for (const file of (await publicPages()).emitSite(Object.keys(bundle), hosted)) this.emitFile({ type: 'asset', ...file });
     if (hosted) for (const page of legalPages)
       this.emitFile({ type: 'asset', fileName: page + '.html', source: legalPage(page, { includeLicences: true }) });
     // The standalone service worker opens the same replica and cache as the client.

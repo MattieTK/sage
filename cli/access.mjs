@@ -1,9 +1,11 @@
 // Managed private installs own two exact Access applications. Sage authenticates
 // the token API itself. Never edit, attach to or widen a pre-existing policy.
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 const applications = ['zero-trust', 'access', 'applications'];
+const organization = ['zero-trust', 'organization'];
 const roles = ['owner', 'api'];
 const domainFor = (host, role) => role === 'owner' ? host : host + '/api/v1';
 const nameFor = (role, tag) => (role === 'owner' ? 'Sage private ' : 'Sage token API ') + tag;
@@ -12,6 +14,35 @@ function policyFor(role, email) {
   return role === 'owner'
     ? { name: 'Sage owner', decision: 'allow', include: [{ email: { email } }], precedence: 1 }
     : { name: 'Sage token authentication', decision: 'bypass', include: [{ everyone: {} }], precedence: 1 };
+}
+
+// Returns nothing only when Cloudflare says there is no team. Never offer to create one because a read failed.
+export function findTeam(cf) {
+  try { return cf.query(...organization, 'get').auth_domain; }
+  catch (error) {
+    if (error.missing) return;
+    throw new Error('Cannot read the Cloudflare One team. Check your Zero Trust permissions and retry.');
+  }
+}
+
+// Cloudflare gives a new team its own login as the first sign-in method.
+async function ensureTeam(cf, record, persist) {
+  const { name } = record.newTeam;
+  let team = findTeam(cf);
+  if (!team) {
+    try { cf.queryBody([...organization, 'create'], name ? { name, auth_domain: name + '.cloudflareaccess.com' } : {}); }
+    catch { /* The response may be lost after the team was created. Check for it below. */ }
+    for (let attempt = 0; attempt < 5 && !(team = findTeam(cf)); attempt++) await delay(1000);
+  }
+  if (!team) {
+    record.newTeam = {};
+    persist();
+    throw new Error('Cloudflare did not create the Cloudflare One team. ' +
+      (name ? 'If the name is taken, resume sage setup to use a generated one. Otherwise check' : 'Check') +
+      ' your Zero Trust permissions, or choose a team name and plan at https://one.dash.cloudflare.com/ and resume sage setup.');
+  }
+  delete record.newTeam;
+  persist();
 }
 
 // Check secondary destinations too. An application with a different primary
@@ -45,11 +76,8 @@ function inventory(cf, host, email, record) {
     throw new Error('Private setup needs a custom hostname.');
   if (typeof email !== 'string' || !/^[^\s@*,;<>\p{C}]+@(?:[a-z0-9-]+\.)+[a-z0-9-]+$/iu.test(email) || email.length > 254)
     throw new Error('Enter a single owner email address for Cloudflare Access.');
-  let teamDomain;
-  try { teamDomain = cf.query('zero-trust', 'organization', 'get')?.auth_domain; }
-  catch {
-    throw new Error('Cannot read the Access team. Check Zero Trust permissions or complete Cloudflare One setup, then retry.');
-  }
+  const teamDomain = findTeam(cf);
+  if (!teamDomain && record.newTeam && !record.tag) return { found: {} };
   if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(teamDomain))
     throw new Error('Set up a Cloudflare One team before private installation.');
   if (record.tag && (record.host !== host || record.teamDomain !== teamDomain))
@@ -84,6 +112,8 @@ export function inspectAccess(cf, host, email, record = {}) {
 }
 
 export async function ensureAccess(cf, host, email, record, persist) {
+  inventory(cf, host, email, record);
+  if (record.newTeam) await ensureTeam(cf, record, persist);
   let { teamDomain, found } = inventory(cf, host, email, record);
   for (const role of roles) {
     if (record[role]) continue;

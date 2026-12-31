@@ -113,7 +113,7 @@ function Root() {
 
 // A bookmarked guide should remain readable after starting a workspace. Ordinary visits to /
 // still open the local replica first, and slide fragments and workspace deep links belong to the app.
-const readingHome = __SAGE_HOME__ && location.pathname === '/' && /^#(guides|compare|hosting|install|knowledge|connections|agent-example|faq|product|top)$/.test(location.hash)
+const readingHome = __SAGE_HOME__ && location.pathname === '/' && /^#(guides|compare|hosting|install|knowledge|connections|agent-example|faq|product|write|organise|ahead|little|coming-from|top)$/.test(location.hash)
   && app.session.get().workspaces.length > 0;
 // CLI consent uses a fresh account check, without opening replicas or starting plugins.
 const pairing = location.pathname === '/cli' || location.pathname === '/cli/';

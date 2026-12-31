@@ -33,15 +33,16 @@ Run `npm test` and `npm run typecheck` before sending changes.
 
 ## Deploy your own
 
-From the root of a clean Sage checkout, install the full CLI and preview the private defaults. The npm preview only connects to existing workspaces.
+Preview the private defaults, then start guided setup. You don't need a checkout.
 
 ```sh
-npm run cli:install
-sage setup --plan
-sage setup
+npx @mattietk/sage@preview setup --plan
+npx @mattietk/sage@preview setup
 ```
 
-The [guided installer](cli.md#install-on-cloudflare) asks before provisioning and again before deployment. For a private site with an active domain and a Cloudflare One team it can create owner-only Access, generate and back up new secrets, provision storage and check the deployment. Open sign-up needs a GitHub OAuth application. Keep the operator directory (`~/.sage/instances/default` or your chosen `--dir`) for [diagnostics and upgrades](cli.md#resume-and-upgrade). Stop here if you used guided setup.
+To deploy your own changes, [build the CLI from your checkout](cli.md#install-from-source).
+
+The [guided installer](cli.md#install-on-cloudflare) asks before provisioning and again before deployment. For a private site on an active domain it can create owner-only Access, generate and back up new secrets, provision storage and check the deployment. Open sign-up needs a GitHub OAuth application. Keep the operator directory (`~/.sage/instances/default` or your chosen `--dir`) for [diagnostics and upgrades](cli.md#resume-and-upgrade). Stop here if you used guided setup.
 
 ## Manual deployment from source
 
@@ -80,7 +81,7 @@ Generate the key into a file only you can read. This keeps it out of your shell 
 ```
 
 1. **Save the key in a password manager first.** If you lose it, nobody can read your content from storage again, Cloudflare included.
-2. In the Cloudflare dashboard, open **Secrets Store**. Create a store if your account doesn't have one yet. Add a secret named `<worker-name>-content-v1` (for example, `sage-content-v1`) with the 64 hex characters as its value and **Workers** as its scope. Don't add a trailing newline.
+2. In the Cloudflare dashboard, open **Secrets Store**. If your account doesn't have a store yet, opening the page creates one. Add a secret named `<worker-name>-content-v1` (for example, `sage-content-v1`) with the 64 hex characters as its value and **Workers** as its scope. Don't add a trailing newline.
 3. Put the store ID (`npx cf secrets-store stores list`) in `contentKey.storeId`. Put the fingerprint (the 64 hex characters before the `-`) in `contentKey.sha256`.
 4. Delete the file: `rm -P ~/sage-content-key.hex` on macOS, or `shred -u` on Linux.
 

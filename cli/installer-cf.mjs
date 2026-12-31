@@ -3,6 +3,16 @@
 import { createSecret, queryBody } from './installer-secrets.mjs';
 import { spawnSync } from 'node:child_process';
 import { delimiter, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+// Keep only what an API error says about existence. Its text may include account details.
+function isMissing(stderr) {
+  try {
+    const { kind, status, errors = [] } = JSON.parse(stderr.slice(stderr.lastIndexOf('{"error":'))).error;
+    // 10000 is a sign-in or permission problem, which says nothing about whether the resource exists.
+    return kind === 'api' && status >= 400 && status < 500 && ![401, 429].includes(status) && !errors.some(e => e.code === 10000);
+  } catch { return false; }
+}
 
 export function cloudflare(cwd) {
   const env = {};
@@ -19,7 +29,8 @@ export function cloudflare(cwd) {
     // cf and its build subprocesses may have included sensitive values in diagnostics.
     if (result.status !== 0) {
       const name = args.filter(s => !s.startsWith('-')).slice(0, script ? 1 : 2).join(' ');
-      throw new Error(`Failed to run ${script ? 'Sage' : 'cf'} ${name}. Check your account, permissions and configuration. Run the same Sage command to retry.`);
+      throw Object.assign(new Error(`Failed to run ${script ? 'Sage' : 'cf'} ${name}. Check your account, permissions and configuration. Run the same Sage command to retry.`),
+        { missing: !interactive && isMissing(result.stderr) });
     }
     return result.stdout;
   }
@@ -28,7 +39,7 @@ export function cloudflare(cwd) {
     const text = run(args);
     let response;
     try { response = JSON.parse(text); } catch { throw new Error('Expected JSON from cf ' + args[0]); }
-    if (!response || response.success === false) throw new Error('Failed to read cf ' + args[0]);
+    if (!response || response.success === false) throw Object.assign(new Error('Failed to read cf ' + args[0]), { missing: response === null });
     return response.result ?? response;
   }
 
@@ -82,6 +93,26 @@ export async function checkHost(cf, site, account, existing) {
       throw new Error('This hostname already has a DNS target. Choose an unused hostname.');
   }
 
+}
+
+export const storeAddress = account => 'https://dash.cloudflare.com/' + account + '/secrets-store';
+
+// An account has one store. cf has no command to create it, so call the API with an explicitly
+// provided token, never a credential from a local profile.
+export async function ensureStore(cf, account) {
+  const find = () => cf.list('secrets-store', 'stores', 'list')[0]?.id;
+  let id = find();
+  if (!id && process.env.CLOUDFLARE_API_TOKEN) {
+    await fetch('https://api.cloudflare.com/client/v4/accounts/' + account + '/secrets_store/stores', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { Authorization: 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'default_secrets_store' }),
+    }).catch(() => { /* The response may be lost after the store was created. Check for it below. */ });
+    // The list can take a moment to include a new store.
+    for (let attempt = 0; attempt < 10 && !(id = find()); attempt++) await delay(1000);
+  }
+  if (!id) throw new Error('No Secrets Store found. Check the token’s Secrets Store permission, or open ' + storeAddress(account) + ' as an administrator, then resume sage setup.');
+  return id;
 }
 
 export function accessFor(cf, host, { teamDomain, aud }) {
