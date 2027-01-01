@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The homepage's colours (src/home/home.css). -->
+<resources>
+    <color name="paper">#FBF5E6</color>
+    <color name="pine">#28573E</color>
+    <color name="mark">#28573E</color>
+    <color name="cream">#FAF6E9</color>
+    <color name="accent">#387253</color>
+</resources>

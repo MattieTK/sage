@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sage" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <!-- the handles on selected text -->
+        <item name="android:colorAccent">@color/accent</item>
+        <!-- what the web view tells pages about the phone's theme -->
+        <item name="android:isLightTheme">@bool/light</item>
+    </style>
+    <style name="Theme.Sage.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/paper</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Sage</item>
+    </style>
+</resources>

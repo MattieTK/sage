@@ -1,0 +1,106 @@
+.popover.journal-calendar {
+  --menu-r: 14px;
+  --menu-p: 10px;
+  padding: var(--menu-p);
+  max-height: calc(var(--vvh, 100dvh) - 44px);
+  overflow-y: auto;
+}
+.journal-calendar .dp-day {
+  position: relative;
+  height: 36px;
+  padding: 0 0 4px;
+  font-size: 14px;
+}
+.journal-calendar .dp-day.other {
+  color: var(--fg-3);
+}
+.journal-calendar .dp-day.selected {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.journal-calendar .dp-day.cursor:not(.selected) {
+  background: var(--accent-bg);
+}
+.journal-calendar .written::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-18deg);
+  width: 8px;
+  height: 5px;
+  border-radius: 80% 0;
+  background: var(--accent);
+}
+.journal-calendar .written.selected::after {
+  background: currentColor;
+}
+.journal-peek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.journal-peek-text {
+  position: relative;
+  padding: 4px 8px;
+}
+.journal-peek-open {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.journal-peek-open:hover {
+  background: var(--bg-hover);
+}
+.journal-peek-heading {
+  font-size: 13px;
+  font-weight: 600;
+}
+.journal-peek-heading i {
+  color: var(--accent);
+  margin-right: 5px;
+}
+.journal-peek-heading span {
+  font-weight: 400;
+  color: var(--fg-3);
+}
+.journal-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin-top: 3px;
+  height: 2.8em;
+  line-height: 1.4;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+@media (hover: none) and (pointer: coarse) {
+  .journal-calendar .dp-day {
+    height: 40px;
+  }
+  .journal-peek .icon-btn {
+    height: 44px;
+    width: 40px;
+  }
+}
+
+@media (max-height: 610px) {
+  .journal-calendar .dp-top {
+    display: none;
+  }
+  .journal-calendar .dp-day {
+    height: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover.sheet.journal-calendar {
+    animation: none;
+  }
+}

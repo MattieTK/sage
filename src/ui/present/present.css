@@ -1,0 +1,1703 @@
+/* Presenting a page as slides (src/ui/present). Loaded with the presenter, the first time something is presented. */
+
+/* ---------------- a deck's theme ----------------
+   A theme is a handful of custom properties on .deck. `auto` reads the app's own, so a deck looks like the
+   notes it came from in every app theme; the others (and a plugin's) set them outright. */
+.deck {
+  --dk-bg: var(--bg);
+  --dk-fg: var(--fg);
+  --dk-dim: var(--fg-2);
+  --dk-accent: var(--accent);
+  --dk-line: var(--line-2);
+  --dk-code-bg: var(--code-bg);
+  --dk-font: var(--font);
+  --dk-title-font: var(--dk-font);
+  --dk-title-weight: 650;
+  --dk-mono: var(--mono);
+}
+.deck[data-deck-theme='ink'] {
+  --dk-bg: #0e1110;
+  --dk-fg: #f3f1ea;
+  --dk-dim: #aaa79e;
+  --dk-accent: #6fd3ae;
+  --dk-line: #2b302d;
+  --dk-code-bg: #181c1a;
+  --dk-font: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --dk-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.deck[data-deck-theme='paper'] {
+  --dk-bg: #f7f2e8;
+  --dk-fg: #2e2518;
+  --dk-dim: #655640;
+  --dk-accent: #a0522d;
+  --dk-line: #dccfb8;
+  --dk-code-bg: #ece3d2;
+  --dk-font: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --dk-title-weight: 600;
+  --dk-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.deck[data-deck-theme='signal'] {
+  --dk-bg: #17473a;
+  --dk-fg: #f4f7f1;
+  --dk-dim: #bdd5ca;
+  --dk-accent: #ffd166;
+  --dk-line: #2f6656;
+  --dk-code-bg: #113a2f;
+  --dk-font: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --dk-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ---------------- a slide ----------------
+   Laid out at a fixed size (1280 × 720, or a phone's own shape held upright) and scaled as a whole, so every
+   length below is in the slide's own pixels. --fit, set by the presenter, is how large its text is: 1 is
+   the size a slide is designed at. */
+.slide-frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.slide {
+  --fit: 1;
+  /* a title never grows past its designed size, so titles sit alike from slide to slide */
+  --fit-t: min(var(--fit), 1);
+  /* what's drawn inside in the app's own classes (links, tags, dates, inline code) takes the deck's colours */
+  --bg: var(--dk-bg);
+  --card: var(--dk-bg);
+  --fg: var(--dk-fg);
+  --fg-2: var(--dk-dim);
+  --fg-3: var(--dk-dim);
+  --accent: var(--dk-accent);
+  --link: var(--dk-accent);
+  --line: var(--dk-line);
+  --line-2: var(--dk-line);
+  --code-bg: var(--dk-code-bg);
+  --accent-bg: color-mix(in srgb, var(--dk-accent) 16%, transparent);
+  --bg-2: color-mix(in srgb, var(--dk-fg) 6%, transparent);
+  --bg-3: color-mix(in srgb, var(--dk-fg) 10%, transparent);
+  --bg-hover: transparent;
+  --fg-4: color-mix(in srgb, var(--dk-dim) 60%, transparent);
+  --mark: color-mix(in srgb, var(--dk-accent) 30%, transparent);
+  --font: var(--dk-font);
+  --mono: var(--dk-mono);
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  contain: strict;
+  background: var(--dk-bg);
+  color: var(--dk-fg);
+  font-family: var(--dk-font);
+  font-size: calc(34px * var(--fit));
+  line-height: 1.35;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  /* a slide inside a button (a thumbnail) is still set like a slide */
+  text-align: start;
+  white-space: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  /* only links, players and interactive charts take pointer input */
+  pointer-events: none;
+  user-select: none;
+}
+.slide a.ext-link,
+.slide iframe,
+.slide video,
+.slide audio {
+  pointer-events: auto;
+}
+.slide-pad {
+  position: absolute;
+  inset: 68px 92px 64px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.slide.tall .slide-pad {
+  inset: 64px 52px 60px;
+}
+/* a slide whose text can't be made small enough to fit scrolls rather than loses its end */
+.slide-pad.over {
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.slide-flow {
+  flex: none;
+  min-width: 0;
+}
+/* centred by its margins, so text that's too tall runs off the bottom (where it's measured), not both ends */
+.slide-flow.center {
+  margin-block: auto;
+}
+.slide-flow.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.slide-no {
+  position: absolute;
+  right: 40px;
+  bottom: 26px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dk-dim);
+}
+
+/* ---- headings ---- */
+.sl-head {
+  margin-bottom: calc(30px * var(--fit-t));
+}
+.sl-kicker {
+  font-size: calc(19px * var(--fit-t));
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--dk-accent);
+  margin-bottom: calc(12px * var(--fit-t));
+}
+.sl-title {
+  margin: 0;
+  font-family: var(--dk-title-font);
+  font-size: calc(56px * var(--fit-t));
+  font-weight: var(--dk-title-weight);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.sl-part {
+  margin-left: 0.5em;
+  font-size: 0.38em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--dk-dim);
+  vertical-align: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+.sl-head.big {
+  margin-bottom: 0;
+}
+.sl-head.big .sl-title {
+  font-size: calc(96px * var(--fit));
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.layout-section .sl-head.big .sl-title {
+  font-size: calc(80px * var(--fit));
+}
+.sl-head.big .sl-kicker {
+  font-size: calc(22px * var(--fit));
+  margin-bottom: calc(22px * var(--fit));
+}
+.sl-icon {
+  display: block;
+  font-size: calc(60px * var(--fit));
+  color: var(--dk-accent);
+  margin-bottom: calc(26px * var(--fit));
+}
+.sl-rule {
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--dk-accent);
+  margin-top: calc(40px * var(--fit));
+}
+
+/* ---- a statement, a figure, a quote ---- */
+.sl-statement {
+  margin: 0;
+  font-family: var(--dk-title-font);
+  font-size: calc(72px * var(--fit));
+  font-weight: 550;
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.sl-figure {
+  font-family: var(--dk-title-font);
+  font-size: calc(230px * var(--fit));
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  color: var(--dk-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-bottom: calc(28px * var(--fit));
+}
+.layout-fact .sl-lines {
+  font-size: calc(40px * var(--fit));
+  color: var(--dk-dim);
+}
+.sl-quote {
+  margin: 0;
+  padding-left: calc(40px * var(--fit));
+  border-left: calc(8px * var(--fit)) solid var(--dk-accent);
+  font-family: var(--dk-title-font);
+  font-size: calc(58px * var(--fit));
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.sl-source {
+  margin-top: calc(34px * var(--fit));
+  padding-left: calc(48px * var(--fit));
+  font-size: calc(30px * var(--fit));
+  color: var(--dk-dim);
+}
+.sl-source > div:first-child::before {
+  content: '— ';
+}
+
+/* ---- lines ---- */
+.sl-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.48em;
+  min-width: 0;
+}
+.sl-line {
+  display: grid;
+  grid-template-columns: 1.05em minmax(0, 1fr);
+  min-width: 0;
+}
+/* shown later: its room is kept, so the lines already up don't move when it arrives */
+.sl-line.later {
+  visibility: hidden;
+}
+.sl-mark {
+  /* one line of the text beside it, so the mark sits level with the first line however long the text runs */
+  height: 1.35em;
+  display: flex;
+  align-items: center;
+}
+.sl-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sl-line > .sl-lines {
+  grid-column: 2;
+  margin-top: 0.42em;
+  font-size: 0.8em;
+  gap: 0.36em;
+  color: var(--dk-dim);
+}
+.sl-lines.d2 {
+  font-size: 0.92em;
+}
+.sl-dot {
+  width: 0.28em;
+  height: 0.28em;
+  border-radius: 50%;
+  background: var(--dk-accent);
+}
+.sl-lines.d1 .sl-dot,
+.sl-lines.d2 .sl-dot {
+  background: none;
+  box-shadow: inset 0 0 0 0.055em var(--dk-dim);
+}
+.sl-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--dk-accent);
+}
+.sl-line.t-numbered {
+  grid-template-columns: 1.7em minmax(0, 1fr);
+}
+/* a document's lines are paragraphs, and the lines under a figure are its caption: neither has bullets */
+.sl-lines.bare > .sl-line:not(.t-task):not(.t-numbered) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-lines.bare > .sl-line:not(.t-task):not(.t-numbered) > .sl-mark {
+  display: none;
+}
+.sl-lines.bare > .sl-line:not(.t-task):not(.t-numbered) > .sl-lines {
+  grid-column: 1;
+}
+.sl-lines.bare {
+  gap: 0.62em;
+}
+.sl-line.block {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-line.block > .sl-lines {
+  grid-column: 1;
+}
+.sl-check {
+  width: 0.72em;
+  height: 0.72em;
+  border: 0.065em solid var(--dk-dim);
+  border-radius: 0.17em;
+  display: grid;
+  place-items: center;
+  color: var(--dk-bg);
+}
+.sl-check i {
+  font-size: 0.56em;
+}
+.sl-check.done {
+  background: var(--dk-accent);
+  border-color: var(--dk-accent);
+}
+.sl-check.canceled {
+  color: var(--dk-dim);
+}
+.sl-check.flag {
+  border-color: var(--flag);
+  color: var(--flag);
+  background: color-mix(in srgb, var(--flag) 14%, transparent);
+}
+.sl-line.closed > .sl-text {
+  color: var(--dk-dim);
+}
+.sl-line.closed > .sl-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.05em;
+  text-decoration-color: color-mix(in srgb, var(--dk-dim) 55%, transparent);
+}
+.sl-text.h1,
+.sl-text.h2,
+.sl-text.h3 {
+  font-family: var(--dk-title-font);
+  font-weight: var(--dk-title-weight);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.sl-text.h1 {
+  font-size: 1.3em;
+}
+.sl-text.h2 {
+  font-size: 1.15em;
+}
+.sl-line.t-quote > .sl-text {
+  padding-left: 0.7em;
+  border-left: 0.14em solid var(--dk-accent);
+  font-style: italic;
+}
+.sl-line.t-callout > .sl-text {
+  padding: 0.5em 0.75em;
+  border-radius: 0.3em;
+  background: color-mix(in srgb, var(--dk-accent) 12%, transparent);
+  border-left: 0.14em solid var(--dk-accent);
+}
+.sl-line.t-callout.c-warning > .sl-text {
+  --dk-accent: #e2a03f;
+}
+.deck[data-deck-appearance='light'] .sl-line.t-callout.c-warning > .sl-text,
+:root:not([data-theme='dark']):not([data-theme='phosphor']) .deck[data-deck-theme='auto'] .sl-line.t-callout.c-warning > .sl-text {
+  --dk-accent: #9a5b08;
+}
+.sl-code {
+  margin: 0;
+  padding: 0.9em 1.1em;
+  border-radius: 0.5em;
+  background: var(--dk-code-bg);
+  border: 1px solid var(--dk-line);
+  font-family: var(--dk-mono);
+  font-size: 0.66em;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+  overflow: hidden;
+}
+.sl-code code {
+  font: inherit;
+  background: none;
+  padding: 0;
+}
+.sl-code-rendered {
+  min-width: 0;
+}
+.code-render-error {
+  font-size: 0.5em;
+  color: var(--dk-dim);
+  margin-top: 0.4em;
+}
+.sl-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.slide code.inline {
+  font-family: var(--dk-mono);
+  font-size: 0.84em;
+  padding: 0.08em 0.3em;
+  border-radius: 0.22em;
+  background: var(--dk-code-bg);
+}
+/* the app's chips are sized for a line of notes: on a slide they follow the slide's text */
+.slide .tag,
+.slide .mention,
+.slide .date-chip,
+.slide .page-ref,
+.slide .block-ref,
+.slide .ext-link {
+  font-size: inherit;
+  line-height: inherit;
+}
+.slide .mention,
+.slide .date-chip {
+  padding: 0.02em 0.28em;
+  border-radius: 0.22em;
+}
+.slide .tag {
+  padding: 0;
+  margin: 0;
+  background: none;
+}
+/* what's under a quote is its source: set in from the rule, without a bullet */
+.sl-line.t-quote > .sl-lines {
+  padding-left: 0.84em;
+}
+.sl-line.t-quote > .sl-lines > .sl-line {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-line.t-quote > .sl-lines > .sl-line > .sl-mark {
+  display: none;
+}
+
+/* ---- images ---- */
+.sl-pic {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.sl-pic img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.sl-pic.inline {
+  display: block;
+}
+.sl-pic.inline img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 8.5em;
+}
+/* pictures under a line, and nothing else: side by side, not a column of them */
+.sl-line > .sl-lines:has(> .t-image):not(:has(> :not(.t-image))) {
+  grid-template-columns: repeat(auto-fit, minmax(5em, 1fr));
+  gap: 0.5em;
+}
+.sl-line > .sl-lines:has(> .t-image + .t-image):not(:has(> :not(.t-image))) .sl-pic.inline img {
+  width: 100%;
+  max-height: 6.5em;
+  object-fit: contain;
+}
+.sl-pic.pending {
+  flex-direction: row;
+  gap: 10px;
+  font-size: 24px;
+  color: var(--dk-dim);
+  border: 2px dashed var(--dk-line);
+  border-radius: 10px;
+}
+/* ---- video, sound and framed pages ---- */
+.sl-pic video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+/* a player keeps its 16:9 shape, as large as its place allows either way */
+.sl-pic.k-youtube,
+.sl-pic.k-vimeo,
+.sl-pic.k-frame {
+  container-type: size;
+}
+.sl-frame {
+  position: relative;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+/* a page from the web takes all the room there is */
+.sl-pic.k-frame .sl-frame {
+  width: 100cqw;
+  height: 100cqh;
+  aspect-ratio: auto;
+  background: #fff;
+}
+.sl-frame iframe,
+.sl-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+/* where nothing loads or plays (a thumbnail, the speaker's preview, print): a still, and what it is */
+.sl-still {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0 1em;
+  background: rgba(0, 0, 0, 0.38);
+  color: #fff;
+  font-size: 24px;
+  text-align: center;
+}
+.sl-pic.k-frame .sl-still {
+  background: color-mix(in srgb, var(--dk-fg) 8%, var(--dk-bg));
+  color: var(--dk-dim);
+}
+.sl-pic.k-audio .sl-still {
+  position: static;
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+  color: var(--dk-dim);
+  font-size: inherit;
+}
+.sl-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 30px;
+}
+.sl-pic.k-video {
+  position: relative;
+}
+.sl-pic.inline.k-youtube,
+.sl-pic.inline.k-vimeo,
+.sl-pic.inline.k-frame {
+  container-type: normal;
+}
+.sl-pic.inline .sl-frame,
+.sl-pic.inline.k-frame .sl-frame {
+  width: min(100%, 16em);
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.sl-pic.inline video {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 8.5em;
+}
+.sl-pic.k-audio {
+  display: block;
+  flex: none;
+}
+.sl-pic.k-audio audio {
+  display: block;
+  width: min(100%, 18em);
+}
+/* ---- charts and tables, at a slide's scale ---- */
+.deck[data-deck-appearance='light'] .slide {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+}
+.deck[data-deck-appearance='dark'] .slide {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+}
+.slide .chart {
+  max-width: none;
+  font-size: 0.62em;
+}
+.slide .chart-plot {
+  height: 15.5em;
+}
+.slide .chart-empty {
+  font-size: 1em;
+}
+.slide .rich-table {
+  overflow: visible;
+  font-size: 0.74em;
+}
+.slide .rich-table table {
+  width: 100%;
+}
+.slide .rich-table th,
+.slide .rich-table td {
+  padding-block: 0.42em;
+}
+/* said under its breath: "Nothing matches", "and 4 more" */
+.sl-line.quiet > .sl-text {
+  font-size: 0.78em;
+  color: var(--dk-dim);
+}
+/* a lone image takes the whole slide, to its edges less a margin (under a title, it keeps the title's margins) */
+.layout-image .slide-pad:not(:has(.sl-head)),
+.layout-gallery .slide-pad:not(:has(.sl-head)) {
+  inset: 40px 48px;
+}
+.sl-grid,
+.sl-media.many {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 20px;
+}
+.slide-flow.fill.sl-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 56px;
+}
+.sl-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sl-side-flow {
+  margin-block: auto;
+}
+.sl-media {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.slide.tall .sl-split {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 36px;
+}
+.slide.tall .sl-side-flow {
+  margin-block: 0;
+}
+.sl-custom {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.sl-error {
+  font-size: 20px;
+  color: var(--dk-dim);
+}
+
+/* ---------------- the presentation ---------------- */
+.present {
+  position: fixed;
+  inset: 0;
+  /* above the app and its own layers: while a page is presented, nothing of the app shows */
+  z-index: 200;
+  background: var(--dk-bg);
+  color: #fff;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: none;
+  touch-action: pan-y pinch-zoom;
+  font-family: var(--font);
+}
+.present.idle:not(.garden-demo:has(.present-slide :is(iframe, video, audio, .chart-hit, .sl-widget))) {
+  cursor: none;
+}
+.garden-demo .present-stage {
+  /* The slide can rise above edge navigation without covering the toolbar or sheets. */
+  isolation: isolate;
+}
+.present-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.present-slide {
+  position: relative;
+}
+.present.laser .present-slide,
+.present.laser .speaker-slide {
+  cursor: crosshair;
+}
+.present-laser {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #ff2d2d;
+  box-shadow: 0 0 0 4px rgba(255, 45, 45, 0.25), 0 0 18px 6px rgba(255, 45, 45, 0.55);
+  pointer-events: none;
+}
+/* the sides of the window move through the deck; the arrow shows where the pointer rests on one */
+.present-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: min(14%, 140px);
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--dk-fg);
+  font-size: 34px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+  display: grid;
+  place-items: center;
+}
+.present-edge.prev {
+  left: 0;
+}
+.present-edge.next {
+  right: 0;
+}
+.present-edge i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--dk-fg) 10%, transparent);
+}
+.present-edge:not(:disabled):hover,
+.present-edge:focus-visible {
+  opacity: 1;
+}
+.present-edge:focus-visible i {
+  outline: 2px solid var(--dk-accent);
+  outline-offset: 2px;
+}
+.present-edge:disabled {
+  cursor: default;
+}
+.present.idle .present-edge,
+.present.laser .present-edge {
+  opacity: 0;
+  pointer-events: none;
+}
+.present.touch .present-edge {
+  width: 26%;
+  opacity: 0;
+}
+.present-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--dk-fg) 10%, transparent);
+  pointer-events: none;
+}
+.present-progress span {
+  display: block;
+  height: 100%;
+  background: var(--dk-accent);
+  transition: width var(--dur-3) var(--ease-out);
+}
+.present-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- the controls: one bar, the same in every deck theme ---- */
+.present-bar {
+  --bar-p: 5px;
+  --bar-r: 14px;
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--bar-p);
+  border-radius: var(--bar-r);
+  background: rgba(24, 24, 23, 0.9);
+  color: #f3f1ea;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
+  max-width: calc(100vw - 16px);
+}
+/* Pointer events inside a frame cannot wake the presenter. Keep the toolbar in
+   normal flow on interactive slides so it never covers part of the interaction. */
+.garden-demo:has(.present-slide :is(iframe, video, audio, .chart-hit, .sl-widget)) > .present-bar {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  bottom: auto;
+  margin-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.present.idle:not(.garden-demo:has(.present-slide :is(iframe, video, audio, .chart-hit, .sl-widget))) .present-bar:not(:hover):not(:focus-within) {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+  pointer-events: none;
+  transition-duration: var(--dur-2);
+}
+.present-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  /* concentric with the bar: its radius less the gap between them */
+  border-radius: calc(var(--bar-r, 14px) - var(--bar-p, 5px));
+  background: none;
+  color: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+.present-btn:hover:not(:disabled),
+.present-count:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.present-btn.on {
+  background: rgba(255, 255, 255, 0.18);
+}
+.present-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.present-btn:focus-visible,
+.present-count:focus-visible,
+.present-link:focus-visible,
+.present-theme:focus-visible,
+.present-thumb:focus-visible,
+.present-stepper button:focus-visible,
+.speaker-btn:focus-visible {
+  outline: 2px solid #8fe0c2;
+  outline-offset: 1px;
+}
+.present-count {
+  height: 38px;
+  min-width: 68px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--bar-r) - var(--bar-p));
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.present-count span {
+  color: rgba(243, 241, 234, 0.62);
+}
+.present-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* ---- what opens over the slide: options, keys ---- */
+.present-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+.present-scrim.clear {
+  background: none;
+}
+.present-pop,
+.present-sheet {
+  position: absolute;
+  background: #1b1b1a;
+  color: #f3f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.present-pop {
+  left: 50%;
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 58px);
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 6px 14px 12px;
+}
+@starting-style {
+  .present-pop {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+}
+.present-pop {
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.present-pop-head {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(243, 241, 234, 0.6);
+  margin: 12px 0 8px;
+}
+.present-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+.present-theme {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #f3f1ea;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: center;
+}
+.present-swatch {
+  position: relative;
+  height: 46px;
+  border-radius: 8px;
+  background: var(--dk-bg);
+  color: var(--dk-fg);
+  font-family: var(--dk-font);
+  font-weight: 650;
+  font-size: 19px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.present-swatch i {
+  position: absolute;
+  left: 9px;
+  bottom: 8px;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--dk-accent);
+}
+.present-theme.on .present-swatch {
+  box-shadow: 0 0 0 2px #1b1b1a, 0 0 0 4px #8fe0c2;
+}
+.present-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  cursor: pointer;
+}
+.present-opt.row {
+  justify-content: space-between;
+  align-items: center;
+  cursor: default;
+}
+.present-opt input {
+  margin: 3px 0 0;
+  width: 15px;
+  height: 15px;
+  accent-color: #6fd3ae;
+  flex: none;
+}
+.present-opt small {
+  display: block;
+  font-size: 12.5px;
+  color: rgba(243, 241, 234, 0.6);
+}
+.present-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.present-stepper b {
+  width: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.present-stepper button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.present-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.present-pop-row {
+  display: grid;
+  gap: 2px;
+}
+.present-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.present-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.present-link kbd {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 12px;
+  color: rgba(243, 241, 234, 0.6);
+}
+.present-pop-foot {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: rgba(243, 241, 234, 0.6);
+}
+.present-sheet {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(880px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 22px 26px 24px;
+}
+.present-sheet .close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.present-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px 40px;
+}
+.present-sheet h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.present-keys {
+  margin: 0;
+  display: grid;
+  gap: 7px;
+}
+.present-keys > div {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 12px;
+}
+.present-keys dt {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: #8fe0c2;
+  white-space: nowrap;
+}
+.present-keys dd {
+  margin: 0;
+  color: rgba(243, 241, 234, 0.85);
+}
+.present-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+  color: rgba(243, 241, 234, 0.85);
+}
+.present-jump {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 12px 18px;
+  border-radius: 14px;
+  background: rgba(24, 24, 23, 0.94);
+  color: #f3f1ea;
+  font-size: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  font-variant-numeric: tabular-nums;
+  z-index: 4;
+}
+.present-jump-input {
+  width: 56px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(243, 241, 234, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f1ea;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+}
+.present-jump-input:focus {
+  border-color: rgba(243, 241, 234, 0.65);
+}
+.present-jump span {
+  color: rgba(243, 241, 234, 0.65);
+  font-size: 14px;
+}
+.present-jump-go {
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 11px;
+  background: rgba(243, 241, 234, 0.16);
+  color: #f3f1ea;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.present-jump-go:hover {
+  background: rgba(243, 241, 234, 0.26);
+}
+.present-jump-close {
+  border: 0;
+  background: transparent;
+  color: rgba(243, 241, 234, 0.65);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.present-jump-close:hover {
+  background: rgba(243, 241, 234, 0.14);
+  color: #f3f1ea;
+}
+.present-blank {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: #000;
+  cursor: none;
+}
+.present-blank.white {
+  background: #fff;
+}
+
+/* ---- all slides ---- */
+.present-overview {
+  position: absolute;
+  inset: 0;
+  background: #121211;
+  color: #f3f1ea;
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+}
+.present-overview-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 10px 28px;
+  font-size: 15px;
+}
+.present-overview-head span {
+  color: rgba(243, 241, 234, 0.6);
+  flex: 1;
+}
+.present-overview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 28px;
+  padding: 6px 0 40px;
+}
+.present-grid {
+  display: grid;
+  gap: 20px;
+  /* the ring around a thumbnail has room at the grid's edges */
+  padding: 4px;
+  margin: -4px;
+}
+.present-thumb {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  display: block;
+}
+.present-thumb.at {
+  box-shadow: 0 0 0 2px #121211, 0 0 0 4px #8fe0c2;
+}
+.present-thumb.now::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--dk-accent);
+  pointer-events: none;
+}
+.present-thumb-box {
+  background: var(--dk-bg);
+}
+
+/* ---------------- the speaker's view ----------------
+   Its own window, or this one. Dark and quiet whatever the deck's theme: it's read in a dim room. */
+.speaker-body {
+  margin: 0;
+  height: 100vh;
+  background: #141413;
+  overflow: hidden;
+}
+.speaker-root {
+  height: 100%;
+}
+.speaker {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #141413;
+  color: #eceae4;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: default;
+}
+.speaker.embedded {
+  position: absolute;
+  inset: 0;
+}
+/* in the presenting window the bar has Previous and Next, and needs the room at the bottom */
+.speaker.embedded .speaker-foot {
+  display: none;
+}
+.speaker.embedded .speaker-main {
+  padding-bottom: 76px;
+}
+.speaker-top,
+.speaker-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.speaker-foot {
+  justify-content: center;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.speaker-spacer {
+  flex: 1;
+}
+.speaker-clock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  color: rgba(236, 234, 228, 0.7);
+  white-space: nowrap;
+}
+.speaker-clock b {
+  font-size: 26px;
+  font-weight: 600;
+  color: #eceae4;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.2ch;
+}
+.speaker-count {
+  font-size: 15px;
+  color: rgba(236, 234, 228, 0.7);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.speaker-count b {
+  font-size: 18px;
+  color: #eceae4;
+}
+.speaker-time {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.speaker-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.speaker-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.speaker-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.speaker-btn.small {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+.speaker-btn.primary {
+  background: #2f7a63;
+  color: #fff;
+  min-width: 130px;
+  justify-content: center;
+}
+.speaker-btn.primary:hover:not(:disabled) {
+  background: #38907a;
+}
+.speaker-foot .speaker-btn {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.speaker-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 16px;
+}
+.speaker-now {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: start center;
+}
+.speaker-slide {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.speaker-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.speaker-label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(236, 234, 228, 0.6);
+  min-height: 24px;
+}
+.speaker-next {
+  flex: none;
+  height: 30%;
+  min-height: 90px;
+  display: grid;
+  place-items: start;
+}
+/* The speaker view is always dark, so its notes carry data-theme="dark" (Presenter.tsx) and take the dark
+   theme's tokens for inline code, highlights, links and chips, whatever the app's theme. */
+.speaker-notes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  line-height: 1.45;
+  padding-right: 6px;
+}
+.speaker-notes p {
+  margin: 0 0 0.55em;
+}
+.speaker-empty {
+  font-size: 14px;
+  color: rgba(236, 234, 228, 0.55);
+}
+.speaker-notes .page-ref,
+.speaker-notes .tag,
+.speaker-notes .mention,
+.speaker-notes .date-chip,
+.speaker-notes .block-ref {
+  pointer-events: none;
+  font-size: inherit;
+}
+
+/* ---------------- print ----------------
+   The pages are laid out off screen (so each slide's text is fitted), and are all that prints. */
+.deck-print {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.print-page {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+}
+.print-notes {
+  box-sizing: border-box;
+  padding: 64px 92px;
+  background: #fff;
+  color: #1c1c1a;
+  font-family: var(--font);
+  font-size: 26px;
+  line-height: 1.45;
+}
+.print-notes p {
+  margin: 0 0 0.5em;
+}
+.print-notes-head {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #6d6a64;
+  margin-bottom: 22px;
+}
+@media print {
+  html.printing-deck,
+  html.printing-deck body {
+    height: auto !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+  html.printing-deck body > *:not(.deck-print) {
+    display: none !important;
+  }
+  /* and nothing a browser extension hung beside the page */
+  html.printing-deck > :not(head):not(body) {
+    display: none !important;
+  }
+  html.printing-deck .deck-print {
+    position: static;
+    visibility: visible;
+    width: auto;
+    height: auto;
+    overflow: visible;
+  }
+  html.printing-deck .print-page {
+    break-after: page;
+    break-inside: avoid;
+  }
+  /* nothing follows the last one: a break after it would be an empty page */
+  html.printing-deck .deck-print > div:last-child > .print-page:last-child {
+    break-after: auto;
+  }
+  html.printing-deck body {
+    margin: 0 !important;
+  }
+  html.printing-deck * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* ---------------- phones ---------------- */
+@media (max-width: 760px) {
+  .present-bar {
+    gap: 0;
+  }
+  .present-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .present-count {
+    height: 42px;
+    min-width: 56px;
+  }
+  .present-sep {
+    margin: 0 2px;
+  }
+  /* a phone's bar holds what a thumb needs: full screen and the list of keys are for a keyboard */
+  .present-btn.roomy {
+    display: none;
+  }
+  .speaker-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .speaker-now {
+    height: 34vh;
+  }
+  .speaker-next {
+    display: none;
+  }
+  .speaker-side > .speaker-label:first-child {
+    display: none;
+  }
+  .speaker-top {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .speaker-clock b {
+    font-size: 20px;
+  }
+  .speaker-time {
+    font-size: 15px;
+  }
+  .speaker-btn span.wide {
+    display: none;
+  }
+  .present-keys > div {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .present-bar,
+  .present-pop,
+  .present-edge,
+  .present-progress span {
+    transition: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .present-bar,
+  .present-pop,
+  .present-sheet {
+    background: #000;
+    border-color: #fff;
+  }
+  .present-count span,
+  .present-opt small,
+  .present-pop-head,
+  .present-pop-foot {
+    color: #f3f1ea;
+  }
+}
+
+/* The stage's edge buttons overlap charts, especially on a phone. Let empty space
+   pass through to them while the chart's own controls take the tap. */
+.garden-demo .present-slide:has(.chart-hit, iframe) {
+  z-index: 1;
+  pointer-events: none;
+}
+.slide .chart-hit {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  border-radius: .3em;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.slide .chart-hit:hover, .slide .chart-hit:focus-visible {
+  background: color-mix(in srgb, var(--dk-accent) 12%, transparent);
+  outline: 2px solid var(--dk-accent);
+}
+.chart-hint {
+  display: flex;
+  gap: .4em;
+  align-items: center;
+  margin-top: .6em;
+  color: var(--dk-dim);
+  font-size: .9em;
+}
+.chart-details {
+  pointer-events: auto;
+  cursor: auto;
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 620px);
+  max-width: none;
+  max-height: 82dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--dk-fg);
+  background: var(--dk-bg);
+  border: 1px solid var(--dk-line);
+  border-radius: 16px;
+  font: clamp(15px, 1.6vw, 21px)/1.4 var(--dk-font);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chart-details::backdrop { background: #08161180; }
+.chart-details-body { padding: 0 1.2em .3em; }
+.chart-details header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: .6em;
+  align-items: center;
+  padding-block: .7em;
+  background: var(--dk-bg);
+  border-bottom: 1px solid var(--dk-line);
+}
+.chart-details header strong { font-size: 1.3em; }
+.chart-details header span { white-space: nowrap; color: var(--dk-accent); font-weight: 600; }
+.chart-details button {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 .5em;
+  background: var(--bg-2);
+  color: inherit;
+  font: inherit;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.chart-details ul, .chart-details dl, .chart-details dd { margin: 0; padding: 0; }
+.chart-details li { list-style: none; padding: .9em 0; }
+.chart-details li + li { border-top: 1px solid var(--dk-line); }
+.chart-details dl { display: flex; flex-wrap: wrap; gap: .45em 1.4em; margin-top: .4em; font-size: .94em; }
+.chart-details dt { color: var(--dk-dim); font-size: .88em; }

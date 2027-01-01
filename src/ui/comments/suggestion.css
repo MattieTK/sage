@@ -1,0 +1,56 @@
+.csuggest {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 7px;
+  background: var(--bg-2);
+  overflow-wrap: anywhere;
+}
+.cthread.resolved .csuggest {
+  background: var(--bg-3);
+}
+.csuggest-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+  margin-bottom: 2px;
+}
+.csuggest-text + .csuggest-label,
+.csuggest-actions,
+.csuggest-warning {
+  margin-top: 10px;
+}
+.csuggest-text {
+  white-space: pre-wrap;
+  max-height: 24vh;
+  overflow: auto;
+  line-height: 1.55;
+  user-select: text;
+}
+.csuggest-text del,
+.csuggest-text ins {
+  border-radius: 3px;
+  text-decoration-thickness: 1px;
+  background: color-mix(in srgb, var(--danger) 17%, transparent);
+}
+.csuggest-text ins {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+.csuggest .csuggest-context {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--link);
+}
+.csuggest-warning {
+  border-top: 1px solid var(--line-2);
+  padding-top: 8px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+}
+.csuggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}

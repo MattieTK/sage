@@ -1,0 +1,89 @@
+/* The examples switch pages in the real sandbox, keeping the visitor's edits. */
+.hm-examples, .hm-toolbox [role="group"] {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+}
+.hm-examples { margin: 28px auto 14px; }
+.hm .hm-examples button, .hm .hm-toolbox button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 9px 16px; font: 500 15px/1.4 var(--font);
+  border-radius: 24px; border: 1px solid var(--rule);
+}
+.hm-examples i, .hm-toolbox button i { font-size: 19px; }
+.hm .hm-examples button:hover { background: #eef2e9; }
+.hm .hm-examples button[aria-pressed=true] { color: white; background: var(--pine); border-color: var(--pine); }
+.hm-tip { font-size: 15px; color: var(--soft); max-width: 56ch; min-height: 3.1em; margin: auto; text-wrap: balance; }
+
+.hm .hm-knowledge, .hm-context .hm-block {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 8%;
+  border-bottom: 0;
+}
+.hm .hm-narrative h2 { text-align: left; text-wrap: pretty; }
+.hm-narrative h2 em { display: block; }
+.hm .hm-narrative p { margin: 20px 0 0; font-size: clamp(17px, 1.35vw, 20px); }
+.hm .hm-narrative .hm-invite { color: var(--pine); font-size: 16px; font-weight: 500; }
+.hm-memory {
+  border-radius: 24px; padding: clamp(20px, 3vw, 40px);
+  background: radial-gradient(#c3cebc88 .9px, transparent 1px) 0 0/16px 16px, #f0f3e9;
+}
+.hm-prompt { width: fit-content; margin-left: auto; padding: 12px 18px; border-radius: 18px 18px 4px 18px; color: white; background: var(--pine); }
+.hm-memory ul { list-style: none; padding: 14px 0 14px 24px; margin: 0; }
+.hm-memory li { padding: 4px 0 4px 20px; position: relative; border-left: 1px solid #95ad90; }
+.hm-memory li::before {
+  content: ""; position: absolute; width: 16px; height: 15px; top: 5px; left: -1px;
+  border-left: 1px solid #95ad90; border-bottom: 1px solid #95ad90; border-radius: 0 0 0 12px;
+}
+.hm-memory li strong, .hm-reply strong, .hm-answer strong { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.hm-memory li button {
+  position: relative; width: 100%; text-align: left; padding: 9px 42px 9px 12px;
+  background: #fffef8; border: 1px solid #c8d6c4; border-radius: 12px;
+}
+.hm-memory li button[aria-pressed=false] { background: #f6f7ef; border: 1px dashed #82917f; }
+.hm-memory li button:hover { border-color: var(--pine); background: #e4eedf; }
+.hm-memory li button > i { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); font-size: 21px; }
+.hm-memory li span { font-weight: 400; display: block; font-size: 15px; color: #455545; margin-left: 26px; }
+.hm-memory i, .hm-answer i { font-size: 18px; color: var(--pine); }
+.hm-reply, .hm-answer {
+  background: #fffef8; color: var(--ink); padding: 18px 22px; border-radius: 5px 18px 18px 18px;
+  box-shadow: 0 1px 3px #13241516, 0 8px 24px #1324150b;
+}
+.hm .hm-reply p { margin-top: 7px; min-height: 3lh; color: var(--ink); }
+.hm-context { background: #12382d; color: #fffdf0; --focus: #fbdfa6; }
+.hm-context .hm-block { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.hm-context .hm-narrative { grid-column: 2; grid-row: 1; }
+.hm-context .hm-narrative h2 em { color: #f8d99d; }
+.hm .hm-context .hm-narrative p { color: #d9e4d8; }
+.hm .hm-toolbox button { color: #f9f8ec; border-color: #698778; padding-inline: 11px; }
+.hm .hm-toolbox button:hover { background: #ffffff17; }
+.hm .hm-toolbox button[aria-pressed=true] { color: var(--ink); background: #fffdf0; border-color: #fffdf0; }
+.hm-exchange { max-width: 388px; margin: 30px auto 0; }
+.hm-source { display: flex; gap: 10px; align-items: center; width: fit-content; margin: auto; padding: 12px 18px; background: #234c3e; border: 1px solid #648273; border-radius: 14px; }
+.hm-source i { font-size: 22px; }
+.hm-wire { position: relative; display: grid; place-items: center; height: 76px; }
+.hm-wire::before { content: ""; position: absolute; inset: 0 auto; width: 1px; background: #8ea893; }
+.hm-wire span { position: relative; color: #f8d99d; background: #12382d; padding: 3px 10px; font: 13px var(--mono); }
+.hm-answer { border-radius: 18px; }
+.hm-answer small { margin-left: auto; color: var(--soft); font-weight: 400; }
+.hm .hm-answer p { color: var(--ink); margin: 12px 0 6px; font-weight: 600; }
+.hm-answer > div { color: var(--soft); min-height: 4.65em; }
+@media (prefers-reduced-motion: no-preference) {
+  .hm-memory li, .hm-reply p, .hm-source, .hm-answer { animation: hm-arrive .38s var(--ease-out) both; }
+  .hm-wire::before { transform-origin: top; animation: hm-link .32s ease-out both; }
+  .hm-answer { animation-delay: .16s; }
+  @keyframes hm-link { from { transform: scaleY(0); } }
+}
+@media (max-width: 940px) {
+  .hm .hm-knowledge, .hm-context .hm-block { grid-template-columns: 100%; gap: 36px; max-width: 640px; }
+  .hm-context .hm-narrative { grid-column: 1; }
+  .hm-answer > div { min-height: 0; }
+}
+@media (max-width: 650px) {
+  .hm-examples, .hm-toolbox [role="group"] { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 380px; margin-inline: auto; }
+  .hm .hm-examples button, .hm .hm-toolbox button { padding-inline: 4px; font-size: 14px; gap: 5px; }
+  .hm .hm-narrative h2 { font-size: clamp(38px, 10vw, 48px); }
+  .hm-memory { padding: 16px; }
+  .hm-memory ul { padding-left: 6px; }
+  .hm-memory li button { padding-inline: 9px 36px; }
+  .hm-memory li span { margin-left: 0; }
+  .hm .hm-reply p { min-height: 4lh; }
+  .hm-tip { min-height: 4.65em; }
+}

@@ -1,0 +1,309 @@
+/* The Android app (html[data-app]): the homepage's paper, ink and typefaces around the same Sage. Themes a person
+   picks for themselves (paper, phosphor) keep their own colours. */
+@import '@fontsource-variable/newsreader/standard.css';
+@import '@fontsource-variable/newsreader/standard-italic.css';
+
+[data-app] {
+  --serif: 'Newsreader Variable', Georgia, serif;
+  --app-bar-h: 64px;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-app][data-theme='light'] {
+  --bg: #fffef8;
+  --bg-2: #faf6e9;
+  --bg-3: #efebdb;
+  --bg-hover: #182f250d;
+  --bg-active: #182f2517;
+  --card: #fffefa;
+  --fg: #182f25;
+  --fg-2: #435348;
+  --fg-3: #5d6a60;
+  --fg-4: #b5bca9;
+  --line: #e6e5d9;
+  --line-2: #d6d6c8;
+  --accent: #28573e;
+  --accent-bg: #e6efdd;
+  --link: #24675a;
+  --mark: #ffe294;
+  --code-bg: #f3efe0;
+  --guide: #e2e1d5;
+  --bullet: #98a393;
+  --sel: #28573e1f;
+}
+/* the homepage after dark */
+[data-app][data-theme='dark'] {
+  --bg: #0e1f21;
+  --bg-2: #0a191b;
+  --bg-3: #1b3032;
+  --card: #152a2c;
+  --fg: #f4eedb;
+  --fg-2: #c3c8b9;
+  --fg-3: #94a298;
+  --fg-4: #4d6060;
+  --line: #20373a;
+  --line-2: #2c464a;
+  --accent: #a3cfae;
+  --accent-bg: #1d3d38;
+  --accent-fg: #0b2424;
+  --link: #9ccdc0;
+  --mark: #665722;
+  --code-bg: #182e30;
+  --guide: #24393b;
+  --bullet: #647a74;
+  --sel: #a3cfae29;
+}
+
+/* ---- titles in the homepage's serif ---- */
+[data-app]:not([data-theme='phosphor']) :is(.page-title, .app-home h1, .app-gate h1, .modal-head) {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+[data-app] .modal-head { font-size: 21px; }
+
+/* ---- the valley ---- */
+.app-land {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.app-painting {
+  position: absolute;
+  inset: 0;
+  background: 50% 100% / auto 100% no-repeat;
+}
+.app-land .valley-cover {
+  --far: #afbb9f; --mid: #819e88; --near: #446e61; --pine: #244f45;
+  position: absolute; inset: 0; height: auto; background: none;
+}
+/* after dark, the same valley under a night sky that's a little lighter at the horizon */
+[data-theme='dark'] .app-home .app-painting { background-color: #28505a; background-blend-mode: multiply; }
+[data-theme='dark'] .app-land .valley-cover { --far: #28505a; --mid: #1c3f47; --near: #15333a; --pine: #0f292e; }
+
+@media (max-width: 760px) {
+  /* ---- the bar ---- */
+  .app-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 44;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    height: var(--app-bar-h);
+    padding: 0 8px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .app-tab {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    height: 100%;
+    align-content: center;
+    border: 0;
+    background: none;
+    color: var(--fg-3);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    transition: color var(--dur-2);
+  }
+  .app-tab .ti { font-size: 23px; line-height: 1; transition: transform var(--dur-2) var(--ease-out); }
+  .app-tab.on { color: var(--accent); }
+  .app-tab:active .ti { transform: scale(0.88); }
+  .app-tab-dot {
+    position: absolute;
+    top: 11px;
+    left: calc(50% + 9px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
+    border: 1.5px solid var(--bg);
+  }
+  .app-new {
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 23px;
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+  .app-new:active { transform: scale(0.93); }
+  :is(.app-tab, .app-new):focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+
+  /* the bar takes the place of the + and the menu button. What's typed gets its room. */
+  [data-app] :is(.qc-fab, .panel-top > .mobile-only) { display: none; }
+  /* (the status bar is on Home, so it leaves no row of its own here) */
+  [data-app] .app { grid-template-rows: minmax(0, 1fr); padding-bottom: var(--app-bar-h); }
+  [data-app]:is([data-keyboard], :has(.edit-bar, .ai-panel, .present)) .app-bar { display: none; }
+  [data-app]:is([data-keyboard], :has(.edit-bar, .ai-panel, .present)) .app { padding-bottom: 0; }
+  [data-app] .toasts:has(~ .qc-fab), [data-app] .toasts { bottom: calc(var(--app-bar-h) + 12px); }
+  [data-app][data-keyboard] .toasts { bottom: 12px; }
+  [data-app] .plant-dock { bottom: calc(var(--app-bar-h) + 14px); }
+  [data-app][data-keyboard] .plant-dock { display: none; }
+
+  /* ---- Search: a screen, with the bar still there to leave it by ---- */
+  [data-app] .overlay.dim:has(+ .palette.jump) { display: none; }
+  [data-app] .palette.jump {
+    bottom: var(--app-bar-h);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg);
+  }
+  [data-app]:is([data-keyboard], :has(.edit-bar, .ai-panel, .present)) .palette.jump { bottom: 0; }
+  [data-app] .palette.jump input {
+    margin: 14px 16px 6px;
+    padding: 12px 18px;
+    border: 1px solid var(--line-2);
+    border-radius: 26px;
+    background: var(--card);
+  }
+  [data-app] .palette.jump .list { flex: 1; padding-inline: 10px; }
+  [data-app] .palette.jump .menu-item { min-height: 46px; font-size: 16px; }
+
+  /* ---- a page ---- */
+  [data-app] .page-title { font-size: 36px; }
+  [data-app] .panel-top { padding-inline: 10px; }
+
+  /* ---- Home: the sidebar, as a screen ---- */
+  [data-app] .sidebar {
+    --w: 100vw;
+    --nav-icon: 24px;
+    bottom: var(--app-bar-h);
+    background: var(--bg);
+    border: 0;
+    box-shadow: none;
+  }
+  [data-app] .sidebar-body { background: none; }
+  /* it comes and goes in place: a screen, not a drawer */
+  [data-app] .sidebar.away { transform: none; opacity: 0; }
+  [data-app] .sidebar { transition-property: opacity, visibility; transition-duration: var(--dur-2); }
+  [data-app] .sidebar-backdrop { display: none; }
+  .app-home {
+    position: relative;
+    isolation: isolate;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    /* (taller when larger text wraps, so the words stay in the sky) */
+    min-height: 190px;
+    padding: 18px 20px 112px;
+    --edge-top: #fbf4e4;
+    background: var(--edge-top);
+    color: #182f25;
+  }
+  .app-home p { order: 1; margin: 5px 0 0; font-size: 14px; color: #4b5b50; }
+  .app-home h1 { margin: 0; font-size: 33px; line-height: 1.05; text-wrap: balance; }
+  .app-home .app-painting { background-size: 720px auto; background-position: 46% 100%; }
+  /* the hills end in the page */
+  /* (and the sky in what's behind the clock) */
+  .app-home::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--edge-top), transparent 50%, transparent calc(100% - 44px), var(--bg)); }
+  [data-theme='dark'] .app-home { --edge-top: #0a242d; color: #faf6e9; }
+  [data-theme='dark'] .app-home p { color: #c5cfc4; }
+  [data-app] .ws-switch {
+    width: auto;
+    margin: 2px 12px 8px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 16px;
+    gap: 11px;
+  }
+  [data-app] .ws-switch .avatar { width: 28px; height: 28px; border-radius: 7px; background: var(--accent-bg); color: var(--accent); font-size: 12px; }
+  [data-app] .sidebar-scroll { padding-inline: 12px; padding-bottom: 24px; }
+  [data-app] .nav-item { min-height: 46px; padding-inline: 10px; gap: 11px; border-radius: 10px; font-size: 16px; color: var(--fg); }
+  [data-app] .nav-item > .ti { font-size: 20px; color: var(--accent); }
+  [data-app] .nav-section { padding-top: 18px; }
+  [data-app] .nav-section .actions { top: 18px; background: none; }
+  [data-app] .nav-section-toggle { min-height: 34px; padding-inline: 10px; gap: 11px; font-size: 13.5px; }
+  /* the sync state and who else is here belong to the workspace, so they're on Home */
+  [data-app] .statusbar {
+    position: fixed;
+    z-index: 41;
+    right: 12px;
+    top: calc(var(--home-h, 190px) - 48px);
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    visibility: hidden;
+  }
+  [data-app] .app:has(.sidebar:not(.away)) .statusbar { visibility: visible; }
+  [data-app] .statusbar :is(.status-hints, .spacer) { display: none; }
+  [data-app] .statusbar .status-item { padding: 5px 11px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: var(--fg-2); font-size: 12.5px; }
+}
+
+/* ---- signing in ---- */
+.app-gate {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 56px 26px 22px;
+  --edge-top: #fbf4e4;
+  --edge-bottom: #fbf4e4;
+  color-scheme: light;
+  background: var(--edge-top);
+  color: #182f25;
+}
+/* below the words, as on the app's own first screen (android/…/Screens.kt) */
+.app-gate .app-land { inset: auto 0 0; height: clamp(280px, 100% - 300px, 640px); }
+.app-gate .app-painting { background-size: cover; background-position: 3% 100%; }
+.app-gate .app-land::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--edge-top), transparent 34%, transparent calc(100% - 150px), var(--edge-bottom) calc(100% - 44px)); }
+.app-gate h1 { margin: 0; font-size: 46px; line-height: 1; text-wrap: balance; }
+.app-gate h1 em { color: #387253; }
+.app-gate-words p { margin: 16px 0 0; max-width: 23em; font-size: 17px; line-height: 1.45; color: #435348; text-wrap: pretty; }
+.app-gate-actions { display: grid; gap: 10px; width: 100%; max-width: 420px; margin: auto auto 0; padding-top: 180px; }
+.app-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid #8b9e8b;
+  border-radius: 30px;
+  background: #fffef8;
+  color: #182f25;
+  font-size: 16px;
+  font-weight: 500;
+}
+.app-btn .ti { font-size: 20px; }
+.app-btn.primary { background: #28573e; border-color: #28573e; color: #fff; }
+.app-btn.quiet { min-height: 46px; border: 0; background: #fffef8dc; color: #28573e; font-size: 14.5px; }
+.app-btn:disabled { opacity: 0.6; }
+.app-btn:focus-visible { outline: 3px solid #257052; outline-offset: 2px; }
+.app-gate .hosted-terms { text-align: center; font-size: 12.5px; color: #435348; }
+.app-gate .hosted-terms a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.app-gate-review { justify-self: center; min-height: 40px; padding: 0 12px; border: 0; background: none; color: #435348; font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.app-gate-error { margin: 0; padding: 11px 15px; border-radius: 12px; background: #fee8dc; color: #862800; font-size: 14.5px; }
+@media (prefers-color-scheme: dark) {
+  .app-gate { --edge-top: #0a242d; --edge-bottom: #0a242d; color-scheme: dark; color: #faf6e9; }
+  .app-gate .app-painting { background-color: #28505a; background-blend-mode: multiply; }
+  .app-gate h1 em { color: #fbdfa6; }
+  .app-gate-words p, .app-gate .hosted-terms, .app-gate-review { color: #cbd5c9; }
+  .app-btn { background: #14323a; border-color: #5b777a; color: #faf6e9; }
+  .app-btn.primary { background: #faf6e9; border-color: #faf6e9; color: #182f25; }
+  .app-btn.quiet { background: #14323adc; color: #fbdfa6; }
+}
+
+/* keys belong to keyboards (a tablet, or a phone on its side, has the wide layout and no keys) */
+@media (pointer: coarse) {
+  [data-app] :is(.status-hints, .kbd-hint) { display: none; }
+}

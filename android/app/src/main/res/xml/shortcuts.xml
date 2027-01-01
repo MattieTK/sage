@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="capture" android:icon="@drawable/ic_shortcut_capture" android:shortcutShortLabel="@string/shortcut_capture">
+        <intent android:action="gg.tk.sage.OPEN" android:data="gg.tk.sage.open:/capture" android:targetClass="gg.tk.sage.MainActivity" android:targetPackage="gg.tk.sage" />
+    </shortcut>
+    <shortcut android:shortcutId="tasks" android:icon="@drawable/ic_shortcut_tasks" android:shortcutShortLabel="@string/shortcut_tasks">
+        <intent android:action="gg.tk.sage.OPEN" android:data="gg.tk.sage.open:/tasks" android:targetClass="gg.tk.sage.MainActivity" android:targetPackage="gg.tk.sage" />
+    </shortcut>
+    <shortcut android:shortcutId="search" android:icon="@drawable/ic_shortcut_search" android:shortcutShortLabel="@string/shortcut_search">
+        <intent android:action="gg.tk.sage.OPEN" android:data="gg.tk.sage.open:/search" android:targetClass="gg.tk.sage.MainActivity" android:targetPackage="gg.tk.sage" />
+    </shortcut>
+</shortcuts>

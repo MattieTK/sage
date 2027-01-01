@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Sage</string>
+    <string name="share_label">Add to Sage</string>
+    <string name="shortcut_capture">Quick capture</string>
+    <string name="shortcut_tasks">Tasks</string>
+    <string name="shortcut_search">Search</string>
+</resources>

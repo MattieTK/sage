@@ -1,0 +1,54 @@
+/* The header, its menus and the footer: the homepage and the static pages share these. */
+.st-nav { display: flex; align-items: center; gap: 4px; }
+.st-menu { position: relative; }
+.st-menu > button {
+  display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 20px;
+  background: none; color: inherit; font: 500 15px/1 var(--font); cursor: pointer;
+}
+.st-menu > button svg { width: 12px; transition: rotate .18s; }
+.st-menu > button:hover, .st-menu:has(:popover-open) > button { background: color-mix(in srgb, currentColor 9%, transparent); }
+.st-menu:has(:popover-open) > button svg { rotate: 180deg; }
+.st-menu.st-small { display: none; }
+.st-menu.st-small > button { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.st-menu.st-small > button svg { width: 22px; rotate: none; }
+.st-pop {
+  position: fixed; inset: auto; margin: 8px 0 0; width: 350px; padding: 8px; border: 1px solid #d9dccb; border-radius: 18px;
+  top: 64px; left: max(5vw, (100vw - 1200px) / 2 + 100px);
+  background: #fffef8; color: #182f25; box-shadow: 0 2px 5px #1b2f2010, 0 22px 60px #1b2f202b;
+}
+@supports (position-area: bottom) {
+  .st-pop { position-area: bottom span-right; top: auto; left: auto; margin: 6px 0 0 -8px; position-try-fallbacks: flip-inline; }
+}
+.st-pop a { display: block; padding: 9px 12px; border-radius: 10px; color: inherit; text-decoration: none; }
+.st-pop a:hover { background: #eff3e6; }
+.st-pop b { display: block; font: 600 15px/1.4 var(--font); }
+.st-pop span { display: block; color: #526055; font: 14px/1.4 var(--font); text-wrap: pretty; }
+.st-pop .st-all { margin-top: 4px; font: 500 14px/1.4 var(--font); color: #28573e; border-top: 1px solid #e8eadc; border-radius: 0 0 10px 10px; padding-top: 11px; }
+.st-every { position-area: none; inset: 70px 12px auto auto; margin: 0; width: min(560px, 100vw - 24px); max-height: calc(100dvh - 90px); overflow: auto; padding: 12px; }
+.st-every:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 6px; align-content: start; }
+.st-every h2 { margin: 4px 12px; font: 600 12px/1.6 var(--font); letter-spacing: .02em; color: #526055; text-align: left; }
+.st-every h2 a { padding: 0; display: inline; }
+.st-every a b { font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .st-pop { opacity: 0; translate: 0 -6px; transition: opacity .16s, translate .22s cubic-bezier(.22,1,.36,1), display .16s allow-discrete, overlay .16s allow-discrete; }
+  .st-pop:popover-open { opacity: 1; translate: 0; }
+  @starting-style { .st-pop:popover-open { opacity: 0; translate: 0 -6px; } }
+}
+@media (max-width: 1020px) {
+  .st-menu { display: none; }
+  .st-menu.st-small { display: block; }
+}
+@media (max-width: 460px) { .st-every:popover-open { grid-template-columns: 1fr 1fr; } .st-every a { padding: 9px 8px; } .st-every h2 { margin-inline: 8px; } }
+
+.st-foot { background: #0c2a21; color: #f7f5e6; --focus: #fbdfa6; padding: clamp(48px, 6vw, 84px) max(5vw, (100% - 1200px) / 2) 40px; }
+.st-columns { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 40px 28px; }
+.st-columns h2 { margin: 0 0 12px; font: 600 15px/1.4 var(--font); letter-spacing: 0; text-align: left; color: #fbdfa6; }
+.st-columns section > a { display: block; padding: 6px 0; font: 15px/1.4 var(--font); color: #d9e4d8; }
+.st-foot a { color: inherit; text-decoration: none; }
+.st-columns a:hover, .st-foot p a:hover { color: #fffef8; text-decoration: underline; text-underline-offset: 4px; }
+.st-sign { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 16px 40px; margin-top: clamp(48px, 7vw, 100px); }
+.st-sign .st-word { display: flex; align-items: center; gap: .1em; color: #f7f5e6; font: 500 clamp(84px, 15vw, 210px)/.8 var(--face); letter-spacing: -.06em; }
+.st-word svg { width: .74em; color: #8fb08a; margin-bottom: .12em; }
+.st-sign p { margin: 0; max-width: 24em; color: #a9bfae; font: 14px/1.5 var(--font); }
+@media (max-width: 860px) { .st-columns { grid-template-columns: repeat(2, 1fr); } }
+@media (forced-colors: active) { .st-pop { border-color: CanvasText; } }
